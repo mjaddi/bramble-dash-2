@@ -23,6 +23,7 @@ const SFX={
  boom:()=>{noiseB(0.25,0.35);tone(120,0.2,'triangle',0.4,40);},swim:()=>tone(500,0.08,'triangle',0.2,800),
  bosshit:()=>{tone(300,0.15,'sawtooth',0.18,150);noiseB(0.1,0.2);},key:()=>seqS([72,76,79,84,79,84,88],0.06,'triangle',0.25),
  door:()=>{tone(150,0.3,'sawtooth',0.15,90);noiseB(0.3,0.15);},lantern:()=>{tone(1568,1.2,'triangle',0.3);tone(2093,1.0,'sine',0.2,null,0.02);seqS([84,88,91,96],0.12,'triangle',0.2);},
+ flute:()=>{seqS([74,78,81,86,85,81,83,90],0.13,'triangle',0.3);seqS([0,0,62,0,66,0,69,74],0.13,'sine',0.12);},
  checkpoint:()=>seqS([72,79,84],0.08,'triangle',0.3),pause:()=>seqS([84,79,84,79],0.07,'square',0.1),
  select:()=>tone(880,0.06,'square',0.1),ok:()=>seqS([76,84],0.06,'square',0.12),hurry:()=>seqS([84,0,84,0,84],0.07),
  gameover:()=>seqS([67,0,64,0,60,0,55,0,0,48],0.14,'triangle',0.3),step:()=>tone(220,0.03,'triangle',0.12),

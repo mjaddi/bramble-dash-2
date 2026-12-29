@@ -8,7 +8,7 @@ function setState(s){state=s;stT=0;menuI=0;}
 // Progress inside a stage (checkpoint flag, keep key, boss door) is saved per stage in SAVE.cps
 const cpKey=()=>G.world+'-'+G.stage;
 function saveCp(){SAVE.cps[cpKey()]=Object.assign({},G.cp,{key:G.hasKey,star:!!G.gotStar});writeSave();}
-function startLevel(w,s){G.world=w;G.stage=s;const A=buildLevel(w,s);loadArea(A);G.time=A.time;
+function startLevel(w,s){G.world=w;G.stage=s;const A=buildLevel(w,s);if(A.flute&&(SAVE.flutes[w]||SAVE.warp)){sT(A,A.flute.x,A.flute.y,T.E);A.flute=null;}loadArea(A);G.time=A.time;
  const cp=SAVE.cps[cpKey()]||null;G.cp=cp;G.hasKey=!!(cp&&cp.key);G.gotStar=!!(cp&&cp.star);if(G.hasKey)G.ents=G.ents.filter(e=>e.kind!=='key');
  if(G.cp&&G.cp.boss){enterBoss(true);return;}
  const sp=G.cp?{x:G.cp.x,y:G.cp.y+1}:A.spawn;
@@ -33,9 +33,11 @@ function updPlay(){G.frame++;
  // position (deep in the maze) to be checked against the small boss room, which counted as falling out
  if(G.toBoss){enterBoss();return;}
  updEnts();updFire();updVines();
+ // now and then a music note drifts up from the hidden flute, as a hint
+ if(G.A.flute&&G.frame%130===0)G.parts.push({type:'note',x:G.A.flute.x*TS+4,y:G.A.flute.y*TS+4,t:0});
  for(const b of G.bumps)b.t++;G.bumps=G.bumps.filter(b=>b.t<10);
- for(const q of G.parts){q.t++;if(q.type==='debris'||q.type==='coinpop'||q.type==='fallblock'){q.vy=(q.vy||0)+(q.type==='coinpop'?0.25:0.3);q.y+=q.vy;q.x+=q.vx||0;}else if(q.type==='dust'||q.type==='spark'||q.type==='ember'){q.x+=q.vx;q.y+=q.vy;}else if(q.type==='pts')q.y-=0.5;}
- G.parts=G.parts.filter(q=>q.t<(q.type==='pts'?50:q.type==='coinpop'?28:q.type==='dust'?18:q.type==='spark'||q.type==='ember'?22:q.type==='boom'?16:90));
+ for(const q of G.parts){q.t++;if(q.type==='debris'||q.type==='coinpop'||q.type==='fallblock'){q.vy=(q.vy||0)+(q.type==='coinpop'?0.25:0.3);q.y+=q.vy;q.x+=q.vx||0;}else if(q.type==='dust'||q.type==='spark'||q.type==='ember'){q.x+=q.vx;q.y+=q.vy;}else if(q.type==='pts')q.y-=0.5;else if(q.type==='note'){q.y-=0.4;q.x+=Math.sin(q.t*0.12)*0.4;}else if(q.type==='flute')q.y-=q.t<30?0.5:0;}
+ G.parts=G.parts.filter(q=>q.t<(q.type==='pts'?50:q.type==='coinpop'?28:q.type==='dust'?18:q.type==='spark'||q.type==='ember'?22:q.type==='boom'?16:q.type==='note'?70:90));
  if(G.toast&&--G.toast.t<=0)G.toast=null;if(G.shake>0)G.shake--;
  // timer
  if(!player.goal&&!player.dying&&G.frame%40===0&&G.time>0){G.time--;if(G.time===100){SFX.hurry();}if(G.time===0)killPlayer();}
@@ -131,6 +133,8 @@ function drawParts(){const ox=-Math.round(G.cam.x),oy=-Math.round(G.cam.y);
   else if(q.type==='coinpop')spr('coin_'+((q.t>>2)&3),q.x+ox-4,q.y+oy);
   else if(q.type==='fallblock')tile(G.A.set,'crumble',q.x+ox,q.y+oy);
   else if(q.type==='dust'){const r=q.t<8?1+(q.t>>2):3-((q.t-8)>>2);if(r>0){ctx.fillStyle=q.t<10?'#f4efe4':'#c8c0b0';ctx.beginPath();ctx.arc(q.x+ox,q.y+oy,r,0,7);ctx.fill();}}
+  else if(q.type==='flute')spr('flute',q.x+ox,q.y+oy);
+  else if(q.type==='note'){const X=Math.round(q.x+ox),Y=Math.round(q.y+oy);ctx.globalAlpha=Math.min(1,(70-q.t)/30);for(const[o,c]of[[1,'#1a1424'],[0,'#fff4a0']]){ctx.fillStyle=c;ctx.fillRect(X+o,Y+5+o,3,3);ctx.fillRect(X+2+o,Y+o,1,6);ctx.fillRect(X+3+o,Y+o,2,2);}ctx.globalAlpha=1;}
   else if(q.type==='ember'){const r=q.r*(1-q.t/22);if(r>0.4)disc(q.x+ox,q.y+oy,r,q.t<6?'#ffe27a':q.t<13?'#ff8a2a':'#c8381a');}
   else if(q.type==='boom'){const k=q.t/16,r=6+k*20;ctx.globalAlpha=1-k;if(q.t<6)disc(q.x+ox,q.y+oy,r,'#fff0b0');ctx.strokeStyle=q.t<8?'#ffb03a':'#e84a1a';ctx.lineWidth=4*(1-k)+1;ctx.beginPath();ctx.arc(q.x+ox,q.y+oy,r,0,7);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=1;}
   else if(q.type==='spark'){ctx.fillStyle=q.t&2?'#fff4a0':'#ffffff';ctx.fillRect(Math.round(q.x+ox),Math.round(q.y+oy),2,2);}}}
@@ -183,18 +187,27 @@ function mapNodes(w){const pts=[];const r=mulberry32(w*99+5);for(let i=0;i<5;i++
  const hut={x:(pts[1].x+pts[2].x)/2,y:Math.min(pts[1].y,pts[2].y)-62,hut:true};return{pts,hut};}
 function nodeOpen(w,i){return i===0||!!SAVE.cleared[w+'-'+(i-1)];}
 function starsIn(w){let n=0;for(let s=0;s<4;s++)if(SAVE.stars[w+'-'+s])n++;return n;}
-function goMap(w,node,from){SAVE.world=w;SAVE.node=node;writeSave();STATE.map={w,node,from:from===undefined?node:from,t:0,walk:from!==undefined&&from!==node?1:0,onHut:false};setState('map');}
+/* ----- the secret portal: a world's flute opens the one on its map. Only one flute can ever be played;
+   after that the portal stays open between the two worlds it joined, and every other portal is gone ----- */
+function furthest(w){let i=0;while(i<4&&nodeOpen(w,i+1))i++;return i;}
+function portalOpen(w){return SAVE.warp?(SAVE.warp.from===w||SAVE.warp.to===w):!!SAVE.flutes[w];}
+function portalPos(pts){return{x:pts[2].x,y:Math.min(pts[2].y+52,VH-56)};}
+function warpTo(w){SFX.flute();STATE.fade=40;goMap(w,furthest(w));}
+function goMap(w,node,from){if(SAVE.flutes[w]===1&&!SAVE.warp){SAVE.flutes[w]=2;STATE.toast={txt:'THE FLUTE OPENED A SECRET PORTAL! (BELOW STAGE 3)',t:300};}
+ SAVE.world=w;SAVE.node=node;writeSave();STATE.map={w,node,from:from===undefined?node:from,t:0,walk:from!==undefined&&from!==node?1:0,onHut:false};setState('map');}
 function updMap(){const M=STATE.map,{pts,hut}=mapNodes(M.w);playSong('map');M.t++;
  if(M.walk>0){M.walk-=0.025;if(M.walk<=0){M.walk=0;M.from=M.node;}return;}
  const hutOpen=starsIn(M.w)>=4&&!SAVE.hut[M.w];
  if(P('select')){let i=CHAR_ORDER.indexOf(SAVE.char);SAVE.char=CHAR_ORDER[(i+1)%4];SFX.select();writeSave();}
  if(P('start')){setState('select');STATE.selFrom='map';return;}
  if(M.onHut){if(P('down')){M.onHut=false;SFX.step();}if(P('jump')){SAVE.hut[M.w]=true;SAVE.lives+=3;SFX.oneup();M.onHut=false;writeSave();STATE.toast={txt:'THE STAR HUT GIVES YOU 3 EXTRA LIVES!',t:160};}return;}
+ if(M.onPortal){if(P('up')){M.onPortal=false;SFX.step();}else if(P('jump')){if(SAVE.warp)warpTo(SAVE.warp.from===M.w?SAVE.warp.to:SAVE.warp.from);else{SFX.ok();setState('portal');STATE.pick=M.w%MAX_WORLD+1;}}return;}
+ if(P('down')&&M.node===2&&portalOpen(M.w)){M.onPortal=true;SFX.step();return;}
  if(P('up')&&hutOpen&&(M.node===1||M.node===2)){M.onHut=true;SFX.step();return;}
  if(P('right')){if(M.node<4&&nodeOpen(M.w,M.node+1)){M.from=M.node;M.node++;M.walk=1;SFX.step();}
   else if(M.node===4&&SAVE.lanterns[M.w]&&M.w<MAX_WORLD){goMap(M.w+1,0);SFX.ok();}
   else if(M.node===4&&SAVE.lanterns[M.w]&&M.w>=MAX_WORLD){setState('tbc');}}
- if(P('left')){if(M.node>0){M.from=M.node;M.node--;M.walk=1;SFX.step();}else if(M.w>1){goMap(M.w-1,4);SFX.ok();}}
+ if(P('left')){if(M.node>0){M.from=M.node;M.node--;M.walk=1;SFX.step();}else if(M.w>1){goMap(M.w-1,furthest(M.w-1));SFX.ok();}}
  if(P('jump')){SFX.ok();SAVE.node=M.node;writeSave();startLevel(M.w,M.node);}}
 function drawMap(){const M=STATE.map,W=WORLDS[M.w],{pts,hut}=mapNodes(M.w);G.frame++;
  const bg=IMG.bg[W.bg];const g=ctx.createLinearGradient(0,0,0,VH);g.addColorStop(0,bg.sky[0]);g.addColorStop(1,bg.sky[1]);ctx.fillStyle=g;ctx.fillRect(0,0,VW,VH);
@@ -207,6 +220,7 @@ function drawMap(){const M=STATE.map,W=WORLDS[M.w],{pts,hut}=mapNodes(M.w);G.fra
  const dot=(a,b,done)=>{for(let k=0;k<=12;k++){const t=k/12,x=a.x+(b.x-a.x)*t,y=a.y+(b.y-a.y)*t;ctx.fillStyle=done?'#f8e8b0':'#8a7a5a';ctx.fillRect(Math.round(x)-2,Math.round(y)-1,4,3);}};
  for(let i=0;i<4;i++)dot(pts[i],pts[i+1],nodeOpen(M.w,i+1));
  const hutOpen=starsIn(M.w)>=4;if(hutOpen)dot(pts[1],hut,true);
+ if(portalOpen(M.w)){const q=portalPos(pts);dot(pts[2],q,true);drawPortal(q.x,q.y-12,1);}
  pts.forEach((p,i)=>{const open=nodeOpen(M.w,i),done=!!SAVE.cleared[M.w+'-'+i];
   if(i===4){// the keep
    ctx.fillStyle=open?'#6a6880':'#4a4858';ctx.fillRect(p.x-14,p.y-34,28,34);for(let k=0;k<4;k++)ctx.fillRect(p.x-14+k*8,p.y-40,5,6);ctx.fillStyle='#2a1a2a';ctx.fillRect(p.x-5,p.y-14,10,14);
@@ -215,17 +229,30 @@ function drawMap(){const M=STATE.map,W=WORLDS[M.w],{pts,hut}=mapNodes(M.w);G.fra
    txt(String(i+1),p.x-2,p.y-3,done?'#5a3a10':'#3a3040',1,false);if(SAVE.stars[M.w+'-'+i])spr('star_0',p.x+6,p.y-20);}});
  if(hutOpen){ctx.fillStyle=SAVE.hut[M.w]?'#7a6a5a':'#f2c230';ctx.fillRect(hut.x-12,hut.y-16,24,16);ctx.fillStyle='#c8382e';ctx.beginPath();ctx.moveTo(hut.x-16,hut.y-14);ctx.lineTo(hut.x,hut.y-28);ctx.lineTo(hut.x+16,hut.y-14);ctx.fill();spr('star_'+((G.frame>>3)&1),hut.x-8,hut.y-46);}
  // hero
- let hp=pts[M.node];if(M.walk>0){const a=pts[M.from],b=pts[M.node],t=1-M.walk;hp={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};}if(M.onHut)hp=hut;
+ let hp=pts[M.node];if(M.walk>0){const a=pts[M.from],b=pts[M.node],t=1-M.walk;hp={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};}if(M.onHut)hp=hut;if(M.onPortal)hp={x:portalPos(pts).x,y:portalPos(pts).y+4};
  const pose=M.walk>0?'walk'+(Math.floor(G.frame/5)%6):'idle'+((G.frame>>5)&1);spr(`${SAVE.char}_${SAVE.power?'big':'small'}_${pose}`,hp.x-16,hp.y-44,M.walk>0&&pts[M.node].x<pts[M.from].x);
  // header and footer
  ctx.fillStyle='rgba(16,12,28,0.7)';ctx.fillRect(0,0,VW,22);txt('WORLD '+M.w,8,4,'#f2c230');txt(W.name,8,13,'#ffffff');
  txt('LIVES x'+SAVE.lives,VW-90,4,'#ffffff');txt('STARS '+starsIn(M.w)+'/4',VW-90,13,'#f2c230');
  for(let i=1;i<=15;i++)spr('lantern_0',VW/2-60+i*8-4,2,false,SAVE.lanterns[i]?1:0.25);
- const nm=M.onHut?'STAR HUT':M.node===4?'THE KEEP':'STAGE '+M.w+'-'+(M.node+1);panel(VW/2-80,VH-38,160,16);txtC(nm,VH-34,'#fff');
+ const nm=M.onPortal?(SAVE.warp?'PORTAL TO WORLD '+(SAVE.warp.from===M.w?SAVE.warp.to:SAVE.warp.from):'SECRET PORTAL'):M.onHut?'STAR HUT':M.node===4?'THE KEEP':'STAGE '+M.w+'-'+(M.node+1);panel(VW/2-80,VH-38,160,16);txtC(nm,VH-34,'#fff');
  txtC(IS_TOUCH?'A ENTER   SELECT CHANGE HERO   START MENU':'K ENTER   C CHANGE HERO   ENTER HERO MENU',VH-14,'#ffffff');
  if(M.node===4&&SAVE.lanterns[M.w])txtC(M.w<MAX_WORLD?'RIGHT: NEXT WORLD >':'MORE WORLDS COMING SOON!',VH-52,'#f2c230');
- if(SAVE.cps[M.w+'-'+M.node]&&!M.onHut)txtC('CHECKPOINT SAVED',VH-64,'#9af08a');
- if(STATE.toast){const tw=txtW(STATE.toast.txt)+24;panel(VW/2-tw/2,110,tw,20);txtC(STATE.toast.txt,117,'#fff');if(--STATE.toast.t<=0)STATE.toast=null;}}
+ if(SAVE.cps[M.w+'-'+M.node]&&!M.onHut&&!M.onPortal)txtC('CHECKPOINT SAVED',VH-64,'#9af08a');
+ if(STATE.toast){const tw=txtW(STATE.toast.txt)+24;panel(VW/2-tw/2,110,tw,20);txtC(STATE.toast.txt,117,'#fff');if(--STATE.toast.t<=0)STATE.toast=null;}
+ if(STATE.fade>0){ctx.fillStyle=`rgba(200,240,255,${STATE.fade/40})`;ctx.fillRect(0,0,VW,VH);STATE.fade--;}}
+function drawPortal(x,y,s){for(let i=6;i>0;i--){ctx.fillStyle=['#e8ffff','#8af0f0','#3ac0d8','#6a6ae0','#5a3ab0','#2a1a50'][i-1];ctx.beginPath();ctx.ellipse(x+Math.sin(G.frame*0.06+i)*(6-i)*0.4*s,y,i*2.2*s,i*3*s,0,0,7);ctx.fill();}
+ for(let i=0;i<5;i++){const a=G.frame*0.05+i*1.257;ctx.fillStyle='#fff4a0';ctx.fillRect(Math.round(x+Math.cos(a)*16*s),Math.round(y+Math.sin(a)*20*s),2,2);}}
+// choosing where the flute takes you
+function updPortal(){const w=STATE.map.w,go=d=>{do STATE.pick=(STATE.pick-1+d+MAX_WORLD)%MAX_WORLD+1;while(STATE.pick===w);SFX.select();};
+ if(P('right'))go(1);if(P('left'))go(-1);
+ if(P('fire')||P('start')){setState('map');SFX.step();return;}
+ if(P('jump')){SAVE.warp={from:w,to:STATE.pick};warpTo(STATE.pick);}}
+function drawPortalPick(){G.frame++;ctx.fillStyle='#120e22';ctx.fillRect(0,0,VW,VH);const rr=mulberry32(7);for(let i=0;i<60;i++){ctx.fillStyle=(i+(G.frame>>4))%7?'#4a4878':'#c8d8ff';ctx.fillRect(Math.floor(rr()*VW),Math.floor(rr()*VH),1,1);}
+ drawPortal(VW/2,116,3);txtC('PLAY THE FLUTE',16,'#f2c230',2);spr('flute',VW/2-8,36);
+ panel(VW/2-85,98,170,42,0.9); txtC('< WORLD '+STATE.pick+' >',106,'#ffffff',2);txtC(WORLDS[STATE.pick].name,126,'#fff4a0');
+ panel(VW/2-170,190,340,38);txtC('ONLY ONE FLUTE CAN EVER BE PLAYED, SO CHOOSE WELL!',197,'#ffffff');txtC('THIS PORTAL WILL STAY OPEN BOTH WAYS.',211,'#9af08a');
+ txtC(IS_TOUCH?'A = GO   B = NOT YET':'LEFT / RIGHT CHOOSE   K = GO   J = NOT YET',VH-18,'#ffffff');}
 
 /* ===== small screens ===== */
 function drawCard(){ctx.fillStyle='#0e0c1a';ctx.fillRect(0,0,VW,VH);const W=WORLDS[G.world];
@@ -242,18 +269,18 @@ function drawGameOver(){ctx.fillStyle='#0e0c1a';ctx.fillRect(0,0,VW,VH);txtC('GA
 function updWorldClear(){if(stT>160&&(P('jump')||P('start'))){goMap(G.world,4);}}
 function drawWorldClear(){drawPlay();ctx.fillStyle=`rgba(255,240,180,${Math.min(0.5,stT/200)})`;ctx.fillRect(0,0,VW,VH);
  panel(VW/2-150,70,300,90);spr('lantern_'+((G.frame>>3)&1),VW/2-8,80);txtC('YOU FOUND A SKY LANTERN!',112,'#f2c230');txtC(WORLDS[G.world].name+' SHINES AGAIN.',128,'#ffffff');if(stT>160)txtC('PRESS A',146,'#ffe8a0');G.frame++;}
-function drawTBC(){drawBackdrop();panel(VW/2-170,60,340,120);txtC('YOU CLEARED WORLDS 1 TO 3!',76,'#f2c230',1);
+function drawTBC(){drawBackdrop();panel(VW/2-170,60,340,120);txtC('YOU FINISHED WORLD '+MAX_WORLD+'!',76,'#f2c230',1);
  ['THE SKY, WATER, DESERT AND FIRE WORLDS','ARE BEING BUILT RIGHT NOW.','THANKS FOR TESTING BRAMBLE DASH 2!'].forEach((l,i)=>txtC(l,100+i*14,'#ffffff'));if(stT>60)txtC('PRESS A',164,'#ffe8a0');}
 function updTBC(){if(stT>60&&(P('jump')||P('start')))goMap(MAX_WORLD,4);}
 
 /* ===== main loop ===== */
 function update(){pollInput();stT++;if(P('mute')){muted=!muted;SAVE.muted=muted;}
- switch(state){case'title':updTitle();break;case'intro':updIntro();break;case'select':updSelect();break;case'map':updMap();break;
+ switch(state){case'title':updTitle();break;case'intro':updIntro();break;case'select':updSelect();break;case'map':updMap();break;case'portal':updPortal();break;
   case'card':if(stT>110||(stT>20&&(P('jump')||P('start')))){setState('play');playSong(G.A.kind==='boss'?'boss':G.A.song);}break;
   case'play':updPlay();break;case'pause':updPause();break;case'gameover':updGameOver();break;case'worldclear':G.frame++;updEnts();updWorldClear();break;case'tbc':updTBC();break;}
  musicTick();}
 function render(){ctx.imageSmoothingEnabled=false;switch(state){case'boot':ctx.fillStyle='#0e0c1a';ctx.fillRect(0,0,VW,VH);txtC('LOADING...',VH/2,'#fff');break;
- case'title':drawTitle();break;case'intro':drawIntro();G.frame++;break;case'select':drawSelect();break;case'map':drawMap();break;case'card':drawCard();break;
+ case'title':drawTitle();break;case'intro':drawIntro();G.frame++;break;case'select':drawSelect();break;case'map':drawMap();break;case'portal':drawPortalPick();break;case'card':drawCard();break;
  case'play':drawPlay();break;case'pause':drawPause();break;case'gameover':drawGameOver();break;case'worldclear':drawWorldClear();break;case'tbc':drawTBC();break;}}
 let last=0,acc=0;const STEP=1000/60;
 function loop(t){if(!window.GAME||!GAME.manual){acc+=Math.min(100,t-last);last=t;while(acc>=STEP){update();acc-=STEP;}}else last=t;render();requestAnimationFrame(loop);}

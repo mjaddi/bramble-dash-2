@@ -29,6 +29,10 @@ Play on a computer or phone at **https://mjaddi.github.io/bramble-dash-2/**
 
 A game controller works on PC too.
 
+## Secrets
+
+The third stage of every world hides a flute in an invisible block (watch for drifting music notes). It opens a secret portal on that world's map that can take you to any other world, but only one flute can be played per adventure.
+
 ## The heroes
 
 - **Pip**: the all-rounder. Steady and easy to control.

@@ -21,8 +21,11 @@ function fireball(f){const p=new Pix(8,8),O=ramp('#f07010'),Y=ramp('#fff4a0');el
 function thorn(){const p=new Pix(8,8),T=ramp('#8a6a3a');poly(p,[[1,4],[7,1.5],[5.5,4],[7,6.5]],T);return p.outline();}
 function debris(){const p=new Pix(8,8),B=ramp('#c0603a');box(p,1,1,6,6,B,{bev:2});return p.outline();}
 
+function flute(){const p=new Pix(16,16),W=ramp('#c88a4a'),B=ramp('#3aa0b0');capsule(p,3,13,13,3,1.9,W);capsule(p,4.6,11.4,5.4,10.6,2.1,B);capsule(p,11.6,4.4,12.4,3.6,2.1,B);
+ px(p,7,9,D);px(p,9,7,D);px(p,10,6,D);return p.outline();}
+
 export function build(){const out=[],add=(n,pix)=>out.push({name:n,pix});
  add('berry',berry());add('bloom_0',bloom(0));add('bloom_1',bloom(1));add('star_0',star(0));add('star_1',star(1));
  for(let f=0;f<4;f++)add('coin_'+f,coin(f));add('oneup',oneup());add('key',key());add('lantern_0',lantern(0));add('lantern_1',lantern(1));
- add('cp_off',cpFlag(false));add('cp_on',cpFlag(true));add('fire_0',fireball(0));add('fire_1',fireball(1));add('thorn',thorn());add('debris',debris());
+ add('cp_off',cpFlag(false));add('cp_on',cpFlag(true));add('fire_0',fireball(0));add('fire_1',fireball(1));add('thorn',thorn());add('debris',debris());add('flute',flute());
  return out;}

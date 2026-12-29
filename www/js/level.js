@@ -77,7 +77,13 @@ function buildStage(w,s){const W=WORLDS[w],rnd=mulberry32(stageSeed(w,s)),R=()=>
  // the pit is 7 wide and the post stands GOAL_GAP tiles past the stairs, so only a full-speed jump grabs it high up
  for(let px=sx+9;px<sx+16;px++)for(let y=GY;y<ROWS;y++)sT(A,px,y,T.E);
  const fx=sx+9+GOAL_GAP;sT(A,fx,GY-1,T.HD);A.goal={x:fx,hut:fx+6};deco(fx+2,fx+20);
+ if(s===FLUTE_STAGE)hideFlute(A);
  return cropLevel(A,fx+24);}
+// the middle stage of each world hides a flute in an invisible block, in the second half of the stage.
+// It uses no random numbers, so adding it leaves the rest of the level as it was.
+const FLUTE_STAGE=3;
+function hideFlute(A){const y=GY-4,ok=x=>{for(let i=-1;i<2;i++){if(gT(A,x+i,GY)!==T.G)return false;for(let k=y-3;k<GY;k++)if(gT(A,x+i,k)!==T.E)return false;}return true;};
+ const end=A.goal.x-22;for(const from of[Math.floor(end*0.6),16])for(let x=from;x<end;x++)if(ok(x)){sT(A,x,y,T.HID);A.items[x+','+y]='flute';A.flute={x,y};return;}}
 // cut the unused columns off the right end (the grid is stored row by row, so it has to be copied)
 function cropLevel(A,w){const t=new Uint8Array(w*A.h),d=new Uint8Array(w*A.h);for(let y=0;y<A.h;y++)for(let x=0;x<Math.min(w,A.w);x++){t[y*w+x]=A.t[y*A.w+x];d[y*w+x]=A.deco[y*A.w+x];}A.t=t;A.deco=d;A.w=w;return A;}
 
