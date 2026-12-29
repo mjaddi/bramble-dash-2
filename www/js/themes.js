@@ -115,7 +115,7 @@ U.shade=e=>{e.t++;const dx=player.x+6-(e.x+8),dy=player.y+player.h/2-(e.y+9),see
 U.jet=e=>{const c=e.t++%170;e.on=c>=110;e.warn=c>=80&&!e.on;if(c===110&&onScreen(e,0))SFX.burn();if(e.on&&!player.dying&&overlap(e,player))hurtPlayer();};
 U.wind=e=>{const p=player;if(p.dying||p.goal||p.climb||!overlap(e,p))return;const nx=p.x+e.push*(p.onGround?0.6:1);if(!boxHits(nx,p.y,p.w,p.h))p.x=clamp(nx,0,G.A.w*TS-p.w);};
 // a beetle waiting for a rider
-U.beetle=e=>{G.sandWalk=true;e.vx=0;walkPhys(e);G.sandWalk=false;const p=player;if(p.mountT<=0&&!p.dying&&!p.climb&&p.vy>=0&&overlap(e,p)){e.remove=true;collectPower('egg');}};
+U.beetle=e=>{G.sandWalk=true;e.vx=0;walkPhys(e);G.sandWalk=false;const p=player;if(p.big&&p.mountT<=0&&!p.dying&&!p.climb&&p.vy>=0&&overlap(e,p)){e.remove=true;collectPower('egg');}};
 function dismount(vy){const p=player;SAVE.power=1;p.mountT=35;p.vy=vy;p.onGround=false;p.jumping=true;const e=mkEnt({kind:'beetle',tx:0,ty:0});e.x=p.x+p.w/2-e.w/2;e.y=p.y+p.h-e.h-0.5;if(boxHits(e.x,e.y,e.w,e.h))e.x=p.x+(boxHits(p.x+13,e.y,16,e.h)?p.w-e.w:0);if(boxHits(e.x,e.y,e.w,e.h))return;e.active=true;G.ents.push(e);}
 
 /* ===== bosses ===== */

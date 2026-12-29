@@ -152,10 +152,12 @@ function checkTiles(){const p=player,A=G.A;
  if(A.door){const d=A.door;if(p.x+p.w>d.x*TS-2&&p.x<d.x*TS+TS+2&&p.y+p.h>d.y*TS&&p.y<d.y*TS+32){if(G.hasKey){G.toBoss=true;}else if(!G.toast)G.toast={txt:'LOCKED! FIND THE KEY',t:100};}}}
 
 function collectPower(type){const p=player;
+ // too small for a power: it only makes you big
+ if(SAVE.power===0&&(type==='bloom'||SUIT_POWER[type])){type='berry';G.toast={txt:'YOU GREW BIG! NOW YOU CAN USE POWERS',t:150};}
  if(type==='berry'){if(SAVE.power===0){SAVE.power=1;setH(p,BIG_H);p.grow=30;SFX.power();}else SFX.power();addScore(1000,p.x,p.y);}
- else if(type==='bloom'){if(SAVE.power===0){SAVE.power=1;setH(p,BIG_H);}SAVE.power=2;p.grow=30;SFX.fire();addScore(1000,p.x,p.y);}
+ else if(type==='bloom'){if(SAVE.power===P_BEETLE)dismount(p.vy);SAVE.power=2;p.grow=30;SFX.fire();addScore(1000,p.x,p.y);}
  else if(type==='star'){p.star=600;playSong('star');addScore(1000,p.x,p.y);SFX.power();}
- else if(SUIT_POWER[type]){const was=SAVE.power;if(was===0)setH(p,BIG_H);if(was===P_BEETLE&&type!=='egg')dismount(p.vy);SAVE.power=SUIT_POWER[type];p.grow=30;(type==='egg'?SFX.mount:SFX.fire)();addScore(1000,p.x,p.y);if(type!=='egg'||!G.eggTip)G.toast={txt:SUIT_NAME[type],t:170};if(type==='egg'){G.eggTip=1;p.vy=-2;}}
+ else if(SUIT_POWER[type]){const was=SAVE.power;if(was===P_BEETLE&&type!=='egg')dismount(p.vy);SAVE.power=SUIT_POWER[type];p.grow=30;(type==='egg'?SFX.mount:SFX.fire)();addScore(1000,p.x,p.y);if(type!=='egg'||!G.eggTip)G.toast={txt:SUIT_NAME[type],t:170};if(type==='egg'){G.eggTip=1;p.vy=-2;}}
  else if(type==='oneup')oneUp();}
 function hurtPlayer(){const p=player;if(p.inv>0||p.star>0||p.dying||p.goal)return;
  if(SAVE.power===P_BEETLE){const e=mkEnt({kind:'beetle',tx:0,ty:0});e.x=p.x-8;e.y=p.y+p.h-18;killFlip(e,-p.face);e.active=true;G.ents.push(e);}

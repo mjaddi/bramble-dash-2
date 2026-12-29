@@ -80,7 +80,7 @@ function buildStage(w,s){const W=WORLDS[w],rnd=mulberry32(stageSeed(w,s)),R=()=>
   3:['floats','buzz','terrace','pit','blocks','mover','logs','floats','bridge'],4:['blocks','shells','buzz','stairs','floats','mover','logs','terrace','pit']}[s];
  const plan=themed?themeChunks(w,s,C,{A,X:()=>x,fill,ent,coins,deco,enemy,ri,R,d,nEn}):normalPlan;
  if(themed){// the themed suit comes right at the start
-  fill(x,x+9);deco(x,x+9);sT(A,x+4,GY-4,T.Q);A.items[(x+4)+','+(GY-4)]=suitFor(w,s,R);x+=9;}
+  fill(x,x+9);deco(x,x+9);sT(A,x+4,GY-4,T.Q);const su=suitFor(w,s,R);A.items[(x+4)+','+(GY-4)]=su;sT(A,x+7,GY-4,T.Q);A.items[(x+7)+','+(GY-4)]='then:'+su;x+=9;}
  let lastK='',half=false,starDone=false;
  while(x<len-30){let k=plan[Math.floor(R()*plan.length)];if(k===lastK)k=themed?plan[Math.floor(R()*plan.length)]:'blocks';if((k==='mover'||k==='buzz')&&w===1&&s<3)k='flat';lastK=k;
   if(!half&&x>len*0.48){half=true;fill(x,x+8);deco(x,x+8);A.checks.push({x:x+4,y:GY-1});x+=8;continue;}

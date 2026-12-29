@@ -46,7 +46,10 @@ function getCoin(sound=true){SAVE.coins++;addScore(100,player.x,player.y-8);if(s
 function oneUp(){SAVE.lives=Math.min(99,SAVE.lives+1);SFX.oneup();G.parts.push({type:'pts',txt:'1UP',x:player.x,y:player.y-12,t:0});}
 
 /* ----- block bumping (from below, or Poppy's ground pound) ----- */
-function hitBlock(tx,ty,strong){const A=G.A,t=gT(A,tx,ty),k=tx+','+ty,c=A.items[k];
+function hitBlock(tx,ty,strong){const A=G.A,t=gT(A,tx,ty),k=tx+','+ty,c0=A.items[k];
+ // small heroes always get a berry first: you have to be big to use fire or wear a suit. 'then:' marks the second block at the start of a stage
+ const spare=c0&&c0.startsWith('then:'),suit=spare?c0.slice(5):c0;
+ const c=!player.big&&(suit==='power'||suit==='bloom'||SUIT_POWER[suit])?'berry':spare&&SAVE.power===SUIT_POWER[suit]?'coin':suit;
  // knock enemies standing on the block
  for(const e of G.ents)if(e.enemy&&!e.dead&&!e.boss&&e.x+e.w>tx*TS&&e.x<tx*TS+TS&&Math.abs(e.y+e.h-ty*TS)<3){killFlip(e,e.x+e.w/2<tx*TS+8?-1:1);addScore(100,e.x,e.y);}
  if(t===T.Q||t===T.HID||(t===T.MC)){
@@ -55,7 +58,7 @@ function hitBlock(tx,ty,strong){const A=G.A,t=gT(A,tx,ty),k=tx+','+ty,c=A.items[
   if(!c||c==='coin')coinPop(tx,ty);
   else if(c==='flute')getFlute(tx,ty);
   else if(c==='coins5'){coinPop(tx,ty);A.items[k]=undefined;sT(A,tx,ty,T.MC);A.mc=A.mc||{};A.mc[k]=4;}
-  else spawnItem(c==='power'?(player.big?'bloom':'berry'):c,tx,ty);
+  else spawnItem(c==='power'?'bloom':c,tx,ty);
   if(c&&c!=='coin'&&c!=='coins5'&&c!=='flute')SFX.sprout();return;}
  if(t===T.BR){if(player.big||strong)breakBlock(tx,ty);else{bumpAnim(tx,ty);SFX.bump();}return;}
  SFX.bump();}

@@ -13,7 +13,7 @@ All fifteen worlds are playable, with four heroes, five suits and powers, and a 
 | 13–14 | Fire | **Water Power**: put out fire enemies and cool lava into stone |
 | 15 | A mix of everything | All of them |
 
-You carry one power at a time. A hit takes the power but leaves you big.
+Eat a berry to grow big first: small heroes can't use powers or suits. You carry one power at a time. A hit takes the power but leaves you big.
 
 ## Get the game on Android
 
