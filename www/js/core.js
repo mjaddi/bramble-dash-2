@@ -33,8 +33,9 @@ addEventListener('resize',fit);
 const IMG={tiles:{},bg:{}};
 function loadImg(src){return new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>{console.warn('missing image',src);res(null);};i.src=src;});}
 async function loadAssets(){IMG.sprites=await loadImg('assets/sprites.png');
- for(const[k,v]of Object.entries(ATLAS.tiles))IMG.tiles[k]=await loadImg(v);
- for(const[k,v]of Object.entries(ATLAS.bg)){IMG.bg[k]={sky:v.sky,set:v.set};for(const l of['far','mid','near'])IMG.bg[k][l]=await loadImg(v[l]);}}
+ const jobs=[];for(const[k,v]of Object.entries(ATLAS.tiles))jobs.push(loadImg(v).then(i=>{IMG.tiles[k]=i;}));
+ for(const[k,v]of Object.entries(ATLAS.bg)){IMG.bg[k]={sky:v.sky,set:v.set};for(const l of['far','mid','near'])jobs.push(loadImg(v[l]).then(i=>{IMG.bg[k][l]=i;}));}
+ await Promise.all(jobs);}
 const TILE_IX={};ATLAS.tileNames.forEach((n,i)=>TILE_IX[n]=i);
 // draw a sprite frame; (x,y) = top-left; flip mirrors it
 const flipCache={};

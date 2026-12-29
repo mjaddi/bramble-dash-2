@@ -7,7 +7,7 @@ function boxHits(x,y,w,h){const A=G.A;const x0=Math.floor(x/TS),x1=Math.floor((x
  for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++)if(SOLID.has(gT(A,tx,ty)))return true;return false;}
 function oneWayBelow(x,w,prevB,newB){const A=G.A;const ty=Math.floor(newB/TS);if(Math.floor(prevB/TS)>=ty+1||prevB>ty*TS+0.01)return -1;
  for(let tx=Math.floor(x/TS);tx<=Math.floor((x+w-0.01)/TS);tx++){const t=gT(A,tx,ty);// the vine in a keep's floor opening can be walked across (press down to climb into it)
-  if(ONEWAY.has(t)||(t===T.VN&&ONEWAY.has(gT(A,tx-1,ty))))return ty*TS;}return -1;}
+  if(ONEWAY.has(t)||(t===T.VN&&ONEWAY.has(gT(A,tx-1,ty)))||(t===T.QS&&G.sandWalk&&gT(A,tx,ty-1)!==T.QS))return ty*TS;}return -1;}
 // generic walker physics for enemies and items
 function walkPhys(e,grav=0.3,turnAtLedge=false){
  e.vy=Math.min(e.vy+grav,5);
@@ -33,6 +33,7 @@ function mkEnt(d){const[w,h]=SIZES[d.kind]||[14,14];const e=Object.assign({x:d.t
   case'mover':e.enemy=false;e.x0=d.tx*TS;e.x=e.x0;e.y=(d.ty+1)*TS-2;e.w=(d.w||3)*TS;e.h=6;e.dx=0;e.dy=0;e.dir=1;e.platform=true;break;
   case'key':e.enemy=false;e.baseY=e.y;break;
   case'boss1':e.boss=true;e.hp=3+(d.world>1?1:0)+(d.world>2?1:0);e.state='intro';e.t=90;e.face=-1;e.y=(d.ty+1)*TS-e.h;break;}
+ if(INIT[d.kind])INIT[d.kind](e,d);
  return e;}
 
 /* ----- particles and score popups ----- */
@@ -98,7 +99,7 @@ U.thornbar=e=>{e.ang+=e.speed;const p=player;if(p.inv>0||p.star>0||p.dying)retur
 U.mover=e=>{const ox=e.x;e.x+=e.dir*0.8;if(e.x>e.x0+e.range||e.x<e.x0)e.dir=-e.dir;e.dx=e.x-ox;e.dy=0;};
 U.key=e=>{e.t++;e.y=e.baseY+Math.sin(e.t*0.08)*2;if(overlap(e,player)){e.remove=true;G.hasKey=true;SFX.key();sparkle(e.x+6,e.y+6,8);G.cp={x:e.tx,y:e.ty+1};saveCp();G.toast={txt:'YOU FOUND THE KEY! PROGRESS SAVED',t:150};}};
 U.item=e=>{if(e.emerge>0){e.y-=0.75;if(--e.emerge===0){if(e.type==='berry'||e.type==='oneup')e.vx=1;if(e.type==='star'){e.vx=1.3;e.vy=-3;}}return;}
- if(e.type==='bloom')return;walkPhys(e,e.type==='star'?0.2:0.3);if(e.type==='star'&&e.onGround)e.vy=-4.2;};
+ if(e.type==='bloom'||SUIT_POWER[e.type])return;walkPhys(e,e.type==='star'?0.2:0.3);if(e.type==='star'&&e.onGround)e.vy=-4.2;};
 U.boss1=e=>bossThornback(e);
 
 function updEnts(){for(const e of G.ents){if(e.remove)continue;
@@ -112,7 +113,7 @@ function touchPlayer(e){const p=player;if(p.dying||e.dead||!overlap(e,p))return;
  if(e.kind==='item'){if(e.emerge>0)return;e.remove=true;collectPower(e.type);return;}
  if(!e.enemy||e.kind==='thornbar')return;
  if(e.boss){bossTouch(e);return;}
- if(p.star>0){killFlip(e,p.x<e.x?1:-1);addScore(200,e.x,e.y);SFX.kick();return;}
+ if(p.star>0&&e.kind!=='jet'){killFlip(e,p.x<e.x?1:-1);addScore(200,e.x,e.y);SFX.kick();return;}
  if(p.pounding&&!e.spiky){killFlip(e,p.face);addScore(200,e.x,e.y);SFX.kick();return;}
  const falling=p.vy>0.5&&p.prevB<=e.y+Math.max(6,p.vy+2);
  if((e.kind==='shellG'||e.kind==='shellR')&&e.state==='shell'){// kick the shell
@@ -120,22 +121,25 @@ function touchPlayer(e){const p=player;if(p.dying||e.dead||!overlap(e,p))return;
   e.state='spin';e.vx=d*3.8;if(!boxHits(e.x+e.vx*2,e.y,e.w,e.h))e.x+=e.vx*2;SFX.kick();addScore(400,e.x,e.y);p.kickT=24;
   // landing on it a second time: the shell shoots one way and you hop off the other way
   if(falling){p.y=Math.min(p.y,e.y-p.h);p.vy=-2.6;p.jumping=false;p.vx=-d*1.8;p.lockX=14;p.twirled=false;}return;}
- if(falling&&!e.spiky&&!e.noStomp){if(e.state==='spin'&&e.stomps>=2)killFlip(e,p.face);// never more than two bounces on one shell
-  else stompEnemy(e);p.y=Math.min(p.y,e.y-p.h);p.vy=H('jump')?-5.2:-3.4;p.jumping=H('jump');p.twirled=false;return;}
+ if(falling&&((!e.spiky&&!e.noStomp)||SAVE.power===P_BEETLE)){if(e.state==='spin'&&e.stomps>=2)killFlip(e,p.face);// never more than two bounces on one shell
+  else stompEnemy(e);p.y=Math.min(p.y,e.y-p.h);p.vy=SAVE.power===P_BEETLE&&!H('jump')?-2.6:H('jump')?-5.2:-3.4;p.jumping=H('jump');p.twirled=false;return;}
  if((e.kind==='shellG'||e.kind==='shellR')&&p.kickT>0)return;
  hurtPlayer();}
 
 /* ----- fireballs (player) ----- */
 const FB=14; // fireball size
 function fireBurst(x,y){G.parts.push({type:'boom',x,y,t:0});for(let i=0;i<10;i++){const a=i/10*Math.PI*2+Math.random()*0.5,v=1+Math.random()*1.6;G.parts.push({type:'ember',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-0.4,t:0,r:3});}G.shake=Math.max(G.shake,4);}
+function burst(f){const x=f.x+FB/2,y=f.y+FB/2;if(f.kind!=='w'){fireBurst(x,y);return;}for(let i=0;i<12;i++){const a=i/12*Math.PI*2,v=1+Math.random()*1.5;G.parts.push({type:'drop',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-0.6,t:0,r:2.6});}SFX.splash();}
 function updFire(){for(const f of G.fbs){f.t=(f.t||0)+1;f.trail.unshift({x:f.x+FB/2,y:f.y+FB/2});if(f.trail.length>7)f.trail.pop();
-  if(f.t%2===0)G.parts.push({type:'ember',x:f.x+FB/2,y:f.y+FB/2,vx:-f.vx*0.12+(Math.random()-0.5)*0.8,vy:-0.3-Math.random()*0.7,t:0,r:2});
-  f.x+=f.vx;if(boxHits(f.x,f.y,FB,FB)){f.dead=true;fireBurst(f.x+FB/2,f.y+FB/2);continue;}
-  f.vy=Math.min(f.vy+0.35,4);f.y+=f.vy;if(boxHits(f.x,f.y,FB,FB)){if(f.vy>0){f.y=Math.floor((f.y+FB)/TS)*TS-FB;f.vy=-2.8;}else{f.dead=true;fireBurst(f.x+FB/2,f.y+FB/2);continue;}}
+  if(f.t%2===0)G.parts.push({type:f.kind==='w'?'drop':'ember',x:f.x+FB/2,y:f.y+FB/2,vx:-f.vx*0.12+(Math.random()-0.5)*0.8,vy:-0.3-Math.random()*0.7,t:0,r:2});
+  f.x+=f.vx;if(boxHits(f.x,f.y,FB,FB)){f.dead=true;burst(f);continue;}
+  f.vy=Math.min(f.vy+0.35,4);f.y+=f.vy;if(boxHits(f.x,f.y,FB,FB)){if(f.vy>0){f.y=Math.floor((f.y+FB)/TS)*TS-FB;f.vy=-2.8;}else{f.dead=true;burst(f);continue;}}
   if(f.x<G.cam.x-20||f.x>G.cam.x+VW+20||f.y>G.A.h*TS)f.dead=true;
-  for(const e of G.ents)if(e.enemy&&!e.dead&&overlap(f,e)){f.dead=true;fireBurst(f.x+FB/2,f.y+FB/2);if(e.boss){bossHurt(e,1);}else{killFlip(e,Math.sign(f.vx));addScore(200,e.x,e.y);SFX.kick();}break;}}
+  if(f.kind==='w'){// water balls turn lava to stone
+   const ty=Math.floor((f.y+FB+2)/TS),tx=Math.floor((f.x+FB/2)/TS);if(gT(G.A,tx,ty)===T.LV||gT(G.A,tx,ty-1)===T.LV){let y=gT(G.A,tx,ty-1)===T.LV?ty-1:ty;while(gT(G.A,tx,y-1)===T.LV)y--;for(let x=tx-1;x<=tx+1;x++)if(gT(G.A,x,y)===T.LV)sT(G.A,x,y,T.CD);f.dead=true;burst(f);SFX.burn();continue;}}
+  for(const e of G.ents)if(e.enemy&&!e.dead&&overlap(f,e)){f.dead=true;burst(f);if(e.boss){bossShot(e,f);}else if(e.fireproof&&f.kind!=='w'){SFX.bump();}else{killFlip(e,Math.sign(f.vx));addScore(200,e.x,e.y);SFX.kick();}break;}}
  G.fbs=G.fbs.filter(f=>!f.dead);
- for(const s of G.shots){s.x+=s.vx;s.vy+=0.12;s.y+=s.vy;if(s.y>G.A.h*TS||boxHits(s.x,s.y,6,6))s.dead=true;else if(overlap({x:s.x,y:s.y,w:6,h:6},player)&&!player.dying)hurtPlayer();}
+ for(const s of G.shots){s.x+=s.vx;s.vy+=s.g===undefined?0.12:s.g;s.y+=s.vy;s.t=(s.t||0)+1;if((s.life&&s.t>s.life)||s.y>G.A.h*TS||(s.floor?boxHits(s.x,s.y-6,6,6):boxHits(s.x,s.y,6,6)))s.dead=true;else if(overlap({x:s.x,y:s.y,w:6,h:6},player)&&!player.dying)hurtPlayer();}
  G.shots=G.shots.filter(s=>!s.dead);}
 
 /* ===== Meadow boss: Thornback =====
@@ -157,11 +161,13 @@ function bossThornback(e){const p=player,w=e.world||1;e.t--;if(e.inv>0)e.inv--;e
 function throwThorns(e,w){for(let i=0;i<w-1;i++){G.shots.push({x:e.x+e.w/2,y:e.y+4,vx:(player.x<e.x?-1:1)*(1.6+i*0.9),vy:-4.2-i*0.4});}SFX.shoot();}
 function bossTouch(e){const p=player;if(e.state==='down'||p.dying)return;
  const falling=p.vy>0.5&&p.prevB<=e.y+10;
- if(falling&&(e.state==='dazed'||p.pounding)){bossHurt(e,1);p.vy=-5;p.twirled=false;return;}
+ if(falling&&(e.state==='dazed'||p.pounding)){bossHurt(e,e.kind==='boss1'?1:2);p.vy=-5;p.twirled=false;return;}
  if(falling&&e.state!=='dazed'){p.vy=-4.5;hurtPlayer();return;}// thorny back
  if(p.star>0){bossHurt(e,1);return;}
  hurtPlayer();}
-function bossHurt(e,n){if(e.inv>0)return;e.hp-=n;e.inv=40;SFX.bosshit();G.shake=8;
+// what a fireball or water ball does to a boss: the puffed-up fish shrugs it off, the magma toad only fears water
+function bossShot(e,f){if(e.kind==='boss3'&&e.state==='chase'){SFX.bump();return;}if(e.kind==='boss5'){if(f.kind==='w')bossHurt(e,2);else SFX.bump();return;}bossHurt(e,1);}
+function bossHurt(e,n){if(e.inv>0)return;e.hp-=n;e.inv=e.kind==='boss1'?40:60;SFX.bosshit();G.shake=8;
  if(e.hp<=0){e.state='down';e.t=60;e.vy=-4;e.enemy=false;stopSong();SFX.boom();addScore(5000,e.x,e.y);G.bossDown=true;dropLantern(e);G.toast={txt:'THE LANTERN IS FREE!',t:120};}
  else{e.state='hurt';e.t=40;e.vx=-e.face*1.2;}}
 function dropLantern(e){G.ents.push({kind:'lantern',x:G.A.w*TS/2-8,y:40,w:16,h:24,vx:0,vy:0,enemy:false,t:0,active:true});}
