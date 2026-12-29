@@ -168,7 +168,7 @@ function bossTouch(e){const p=player;if(e.state==='down'||p.dying)return;
 // what a fireball or water ball does to a boss: the puffed-up fish shrugs it off, the magma toad only fears water
 function bossShot(e,f){if(e.kind==='boss3'&&e.state==='chase'){SFX.bump();return;}if(e.kind==='boss5'){if(f.kind==='w')bossHurt(e,2);else SFX.bump();return;}bossHurt(e,1);}
 function bossHurt(e,n){if(e.inv>0)return;e.hp-=n;e.inv=e.kind==='boss1'?40:60;SFX.bosshit();G.shake=8;
- if(e.hp<=0){e.state='down';e.t=60;e.vy=-4;e.enemy=false;stopSong();SFX.boom();addScore(5000,e.x,e.y);G.bossDown=true;dropLantern(e);G.toast={txt:'THE LANTERN IS FREE!',t:120};}
+ if(e.hp<=0){e.state='down';e.t=60;e.vy=-4;e.enemy=false;stopSong();SFX.boom();addScore(5000,e.x,e.y);G.bossDown=true;G.shots=[];for(const o of G.ents)if(o.enemy&&!o.dead&&o!==e)killFlip(o,1);dropLantern(e);G.toast={txt:'THE LANTERN IS FREE!',t:120};}
  else{e.state='hurt';e.t=40;e.vx=-e.face*1.2;}}
 function dropLantern(e){G.ents.push({kind:'lantern',x:G.A.w*TS/2-8,y:40,w:16,h:24,vx:0,vy:0,enemy:false,t:0,active:true});}
 U.lantern=e=>{e.vy=Math.min(e.vy+0.1,1.5);e.y+=e.vy;if(boxHits(e.x,e.y,e.w,e.h)){e.y=Math.floor((e.y+e.h)/TS)*TS-e.h;e.vy=0;}e.t++;
