@@ -24,8 +24,18 @@ function debris(){const p=new Pix(8,8),B=ramp('#c0603a');box(p,1,1,6,6,B,{bev:2}
 function flute(){const p=new Pix(16,16),W=ramp('#c88a4a'),B=ramp('#3aa0b0');capsule(p,3,13,13,3,1.9,W);capsule(p,4.6,11.4,5.4,10.6,2.1,B);capsule(p,11.6,4.4,12.4,3.6,2.1,B);
  px(p,7,9,D);px(p,9,7,D);px(p,10,6,D);return p.outline();}
 
+// suits, the beetle and other new pick-ups
+function wingItem(){const p=new Pix(16,16),W=ramp('#f4f8ff'),B=ramp('#3a8ae8');for(const s of[-1,1])for(let i=0;i<3;i++)capsule(p,8+s*2,8+i*1.5,8+s*(7-i),4+i*3,1.5,W,{r2:0.7});ell(p,8,8.5,2.6,3.6,B);px(p,8,7,'#f2c230');return p.outline();}
+function frogItem(){const p=new Pix(16,16),G=ramp('#4cc34a');ell(p,8,9.5,6,5,G);ell(p,4.5,5,2.4,2.4,G);ell(p,11.5,5,2.4,2.4,G);px(p,4,5,D);px(p,5,5,Wh);px(p,11,5,D);px(p,12,5,Wh);line(p,5,11,10,11,G[0]);ell(p,8,13,3,1.2,ramp('#f0f4b0'));return p.outline();}
+function dropItem(){const p=new Pix(16,16),B=ramp('#38a0f0');ell(p,8,10,5,5,B);poly(p,[[8,1],[12,8],[4,8]],B);px(p,6,9,Wh);px(p,6,8,Wh);px(p,7,12,D);px(p,10,12,D);return p.outline();}
+function eggItem(){const p=new Pix(16,16),E=ramp('#e0b0f0'),S=ramp('#8a4ac0');ell(p,8,8.5,5.4,6.8,E);for(const[a,b]of[[6,5],[10,8],[6,11],[9,13]])ell(p,a,b,1.3,1.1,S);return p.outline();}
+function waterball(f){const p=new Pix(12,12),B=ramp('#2a90f0');ell(p,6,6,5,4.6+(f?0.5:-0.3),B);px(p,4,4,Wh);px(p,5,3,Wh);return p.outline();}
+function shot(col,f){const p=new Pix(10,10),C=ramp(col);ell(p,5,5,4,4,C);ell(p,5+(f?0.6:-0.6),4.6,2,2,lighter(C[3],0.5));return p.outline();}
+function feather(){const p=new Pix(12,8),W=ramp('#dfe8ff');poly(p,[[0,4],[4,1],[11,3],[11,5],[4,7]],W);line(p,1,4,11,4,W[1]);return p.outline();}
+
 export function build(){const out=[],add=(n,pix)=>out.push({name:n,pix});
  add('berry',berry());add('bloom_0',bloom(0));add('bloom_1',bloom(1));add('star_0',star(0));add('star_1',star(1));
  for(let f=0;f<4;f++)add('coin_'+f,coin(f));add('oneup',oneup());add('key',key());add('lantern_0',lantern(0));add('lantern_1',lantern(1));
- add('cp_off',cpFlag(false));add('cp_on',cpFlag(true));add('fire_0',fireball(0));add('fire_1',fireball(1));add('thorn',thorn());add('debris',debris());add('flute',flute());
+ add('cp_off',cpFlag(false));add('cp_on',cpFlag(true));add('fire_0',fireball(0));add('fire_1',fireball(1));add('thorn',thorn());add('debris',debris());add('flute',flute());add('wing',wingItem());add('frog',frogItem());add('drop',dropItem());add('egg',eggItem());add('feather',feather());
+ for(let f=0;f<2;f++){add('wball_'+f,waterball(f));add('sand_'+f,shot('#e0a850',f));add('flame_'+f,shot('#f05a1a',f));add('orb_'+f,shot('#9a40e0',f));add('spark_'+f,shot('#ffe040',f));}
  return out;}

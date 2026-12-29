@@ -19,6 +19,12 @@ export const CHAR_IDS=Object.keys(CHAR);
 // Fire form: outfit turns white and flame-orange (same idea as Bramble Dash 1)
 const FIRE={pip:{hat:'#f6f0e6',top:'#f6f0e6',bottom:'#e8502a'},poppy:{hat:'#f6f0e6',top:'#f6f0e6',bottom:'#e8502a'},juniper:{top:'#f6f0e6',bottom:'#e8502a'},bandit:{top:'#f07a2a',accent:'#ffffff'}};
 
+// themed suits (worlds 4 to 15). 'suit' tells drawing code which extra parts to add
+const SUITS={
+ wing:{suit:'wing',top:'#4a9af0',bottom:'#e8eefc',boot:'#f2c230',hat:'#e8eefc'},
+ frog:{suit:'frog',top:'#4cb848',bottom:'#3a9a40',boot:'#e8d850',hat:'#4cb848'},
+ water:{suit:'water',top:'#2a7ae8',bottom:'#e8f6ff',boot:'#1a4a9a',hat:'#e8f6ff',accent:'#60d8f8'},
+};
 // ---------- poses ----------
 // legs/arms: [backLimb, frontLimb] as [upper angle, bend]; angles in degrees from straight down, + = forward
 function walkPose(i,n,amp,knee,lean,armAmp,elbow,bobAmp){const ph=i/n*Math.PI*2,s=Math.sin(ph);
@@ -71,6 +77,7 @@ function figure(id,form,pose,colors){const F=FORM[form],c=colors,p=new Pix(FW,FH
  if(id==='juniper')ponytail(p,head,F,pose.hair??40,M.hair);
  if(id==='poppy')braids(p,head,F,M.hair,M.accent);
  if(id==='pip')scarfTail(p,top,F,M.accent,pose);
+ if(c.suit==='wing')wings(p,sh,pose);
  drawArm(pose.arms[0],-1.2,-0.4);
  drawLeg(legs[0],-1.3,-0.4);
  // torso
@@ -85,9 +92,14 @@ function figure(id,form,pose,colors){const F=FORM[form],c=colors,p=new Pix(FW,FH
  // neck accent (scarf or bandana)
  if(id!=='juniper')capsule(p,top[0]-F.torsoR*0.75,top[1]+1.3,top[0]+F.torsoR*0.75,top[1]+1.3,1.4,M.accent);
  drawHead(id,p,head,F,M,pose,form);
+ if(c.suit==='frog')frogHood(p,head,F,M);if(c.suit==='water')dropCrest(p,head,F);
  drawArm(pose.arms[1],1.2,0.05,true);
  return p;}
 
+// feathered wings: raised while falling (ready to flap), swept down while rising
+function wings(p,s,pose){const W=ramp('#f4f8ff'),up=pose.wing==='up'?1:pose.wing==='down'?-1:0;for(let i=0;i<4;i++){const a=up>0?-150+i*17:up<0?-52+i*14:-105+i*17,e=limb(s[0]-2,s[1]+1,a,13-i*1.8);capsule(p,s[0]-2,s[1]+1+i*0.6,e[0],e[1],2.3,W,{r2:1.1,bias:-0.06*i});}}
+function frogHood(p,h,F,M){const G=M.top,[x,y]=h,rx=F.headRx,ry=F.headRy;ell(p,x-0.6,y-ry*0.35,rx+1,ry*0.9,G,{clip:(X,Y)=>Y<y-ry*0.3||X<x-rx*0.45});for(const o of[-2.6,3]){ell(p,x+o,y-ry*1.05,2.5,2.4,G);px(p,Math.round(x+o),Math.round(y-ry*1.1),'#ffffff');px(p,Math.round(x+o)+1,Math.round(y-ry*1.1),'#1a1424');}}
+function dropCrest(p,h,F){const B=ramp('#38a0f0');capsule(p,h[0]-1,h[1]-F.headRy*1.0,h[0]-2.5,h[1]-F.headRy*1.6,2,B,{r2:0.6});capsule(p,h[0]-F.headRx*0.9,h[1]-F.headRy*0.3,h[0]+F.headRx*0.8,h[1]-F.headRy*0.55,0.8,B);}
 function scarfTail(p,top,F,mat,pose){const fl=pose.lean>8||pose.hair>90?4:1.5;capsule(p,top[0]-2,top[1]+1.4,top[0]-6,top[1]+1.4+fl,1.1,mat,{r2:0.8});}
 function braids(p,h,F,hair,acc){for(const dy of[0,2.2]){const x0=h[0]-F.headRx*0.7,y0=h[1]+dy-0.5;capsule(p,x0,y0,x0-2.6,y0+F.headRy*0.95,1.6,hair,{r2:1.2});px(p,Math.round(x0-2.4),Math.round(y0+F.headRy*0.95),acc[2]);}}
 function ponytail(p,h,F,swing,hair){const x0=h[0]-F.headRx*0.55,y0=h[1]-F.headRy*0.55,len=F.headRy*1.7;const e=[x0-Math.sin(rad(swing))*len,y0+Math.cos(rad(swing))*len*0.9];
@@ -142,4 +154,11 @@ export function buildCharacters(){const out=[];
  for(const id of CHAR_IDS)for(const form of['small','big','fire']){const base=CHAR[id];const colors=form==='fire'?{...base,...FIRE[id]}:base;
   const poses=posesFor(id,form==='small'?'small':'big');
   for(const[name,pose]of Object.entries(poses)){const pix=figure(id,form==='small'?'small':'big',pose,colors).outline();out.push({name:`${id}_${form}_${name}`,pix});}}
+ 
+ for(const id of CHAR_IDS)for(const suit of Object.keys(SUITS)){const poses=posesFor(id,'big');delete poses.idle1;poses.idle1=posesFor(id,'big').idle1;
+  if(suit==='wing'){poses.jump={legs:[[-20,30],[10,40]],arms:[[-60,20],[70,20]],lean:8,wing:'down'};poses.fall={legs:[[-16,24],[6,30]],arms:[[-70,20],[80,20]],lean:8,wing:'up'};}
+  if(suit==='frog')poses.swim2={...poses.swim2,legs:[[-60,70],[-30,80]]};
+  for(const[name,pose]of Object.entries(poses)){const pix=figure(id,'big',pose,{...CHAR[id],...SUITS[suit]}).outline();out.push({name:`${id}_${suit}_${name}`,pix});}}
+ // riding the beetle: legs tucked forward, hands on the reins
+ for(const id of CHAR_IDS)out.push({name:`${id}_ride`,pix:figure(id,'big',{legs:[[62,70],[74,80]],arms:[[40,40],[56,36]],lean:4},CHAR[id]).outline()});
  return out;}
