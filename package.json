@@ -1,0 +1,18 @@
+{
+  "name": "bramble-dash-2",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bramble Dash 2: The Sky Lanterns - a retro platformer for Android and the web",
+  "scripts": {
+    "art": "node tools/art/build.mjs && node tools/art/icon.mjs",
+    "sync": "npx cap sync android",
+    "apk": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/build-apk.ps1"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/core": "^9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}
