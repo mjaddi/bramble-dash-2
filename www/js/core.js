@@ -104,7 +104,7 @@ function setupTouch(){const el={dpad:document.getElementById('dpad'),a:document.
 
 /* ---------- saving ---------- */
 const SAVEKEY='brambleDash2.save.v1';
-function newSave(){return{world:1,node:0,cleared:{},stars:{},lanterns:{},hut:{},lives:5,coins:0,score:0,char:'pip',power:0,suit:null,seenIntro:false,muted:false};}
+function newSave(){return{world:1,node:0,cleared:{},stars:{},lanterns:{},hut:{},cps:{},lives:5,coins:0,score:0,char:'pip',power:0,suit:null,seenIntro:false,muted:false};}
 let SAVE=newSave();
 function loadSave(){try{const s=JSON.parse(localStorage.getItem(SAVEKEY)||'null');if(s&&s.world)SAVE=Object.assign(newSave(),s);return!!s;}catch(e){return false;}}
 function writeSave(){try{localStorage.setItem(SAVEKEY,JSON.stringify(SAVE));}catch(e){}}

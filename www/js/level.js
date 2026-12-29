@@ -20,11 +20,11 @@ function sT(A,x,y,v){if(x>=0&&y>=0&&x<A.w&&y<A.h)A.t[y*A.w+x]=v;}
 function sD(A,x,y,v){if(x>=0&&y>=0&&x<A.w&&y<A.h&&!A.t[y*A.w+x])A.deco[y*A.w+x]=v;}
 
 /* ===== overworld stages ===== */
-const GY=14,ROWS=17;
+const GY=14,ROWS=17,GOAL_GAP=13;
 function stageSeed(w,s){return w*7919+s*104729+13;}
 function difficulty(w,s){return clamp(((w-1)+(s-1)/4)/14,0,1);}
 function buildStage(w,s){const W=WORLDS[w],rnd=mulberry32(stageSeed(w,s)),R=()=>rnd(),ri=(a,b)=>a+Math.floor(R()*(b-a+1));
- const d=difficulty(w,s),len=150+s*18+w*8;const A=newLevel(len+40,ROWS,'stage');A.set=W.set;A.bg=W.bg;A.song=W.song;A.time=300;A.name=`${w}-${s}`;
+ const d=difficulty(w,s),len=150+s*18+w*8;const A=newLevel(len+110,ROWS,'stage');A.set=W.set;A.bg=W.bg;A.song=W.song;A.time=300;A.name=`${w}-${s}`;
  const fill=(x0,x1,top=GY)=>{for(let x=x0;x<x1;x++)for(let y=top;y<ROWS;y++)sT(A,x,y,T.G);};
  const ent=(kind,tx,ty,o={})=>A.ents.push(Object.assign({kind,tx,ty},o));
  const coins=(x0,n,y)=>{for(let i=0;i<n;i++)if(gT(A,x0+i,y)===T.E)sT(A,x0+i,y,T.CO);};
@@ -56,7 +56,7 @@ function buildStage(w,s){const W=WORLDS[w],rnd=mulberry32(stageSeed(w,s)),R=()=>
   floats:()=>{const g=ri(6,9+Math.round(d*4)),l=g+4;fill(x,x+2);fill(x+2+g,x+l);let px=x+3;while(px<x+g){const y=GY-ri(2,5),pw=ri(2,3);for(let i=0;i<pw;i++)sT(A,px+i,y,T.PL);if(R()<0.5)sT(A,px+1,y-2,T.CO);px+=pw+ri(1,2);}return l;},
   shells:()=>{const l=ri(12,16);fill(x,x+l);deco(x,x+l);const bx=x+4;for(let i=0;i<3;i++)sT(A,bx+i,GY-4,T.BR);ent('shellG',x+ri(6,l-2),GY-1);if(d>0.05)ent('shellR',x+l-3,GY-1);return l;},
   buzz:()=>{const l=ri(12,16);fill(x,x+l);deco(x,x+l);const n=1+Math.round(d*6);for(let i=0;i<n;i++)ent('buzzer',x+ri(3,l-2),GY-ri(3,6),{amp:ri(10,24)});return l;},
-  vine:()=>{const l=16;fill(x,x+l);deco(x,x+l);sT(A,x+3,GY-4,T.Q);A.items[(x+3)+','+(GY-4)]='vine';for(let i=0;i<10;i++){sT(A,x+5+i,3,T.PL);sT(A,x+5+i,2,T.CO);}return l;},
+  vine:()=>{const l=16;fill(x,x+l);deco(x,x+l);sT(A,x+3,GY-4,T.Q);A.items[(x+3)+','+(GY-4)]='vine';for(let i=-1;i<10;i++){sT(A,x+5+i,3,T.PL);sT(A,x+5+i,2,T.CO);}return l;},
   bridge:()=>{const g=ri(7,10),l=g+4;fill(x,x+2);fill(x+2+g,x+l);for(let i=0;i<g;i++)sT(A,x+2+i,GY,T.BRG);if(R()<0.6)ent('buzzer',x+2+ri(2,g-2),GY-4,{amp:14});return l;},
   mover:()=>{const g=ri(7,9),l=g+4;fill(x,x+2);fill(x+2+g,x+l);ent('mover',x+3,GY-1,{range:(g-3)*16,w:3});return l;},
  };
@@ -74,9 +74,12 @@ function buildStage(w,s){const W=WORLDS[w],rnd=mulberry32(stageSeed(w,s)),R=()=>
  if(!starDone){fill(x,x+6);sT(A,x+3,GY-4,T.HID);A.items[(x+3)+','+(GY-4)]='star';x+=6;}
  // finale: staircase, a pit, then the lantern post
  fill(x,x+46);const sx=x+3;for(let i=1;i<=8;i++)for(let y=GY-i;y<GY;y++)sT(A,sx+i-1,y,T.HD);for(let y=GY-8;y<GY;y++)sT(A,sx+8,y,T.HD);
- for(let px=sx+9;px<sx+14;px++)for(let y=GY;y<ROWS;y++)sT(A,px,y,T.E);
- const fx=sx+17;sT(A,fx,GY-1,T.HD);A.goal={x:fx,hut:fx+6};deco(fx+2,fx+20);
- A.w=Math.max(A.w,fx+22);return A;}
+ // the pit is 7 wide and the post stands GOAL_GAP tiles past the stairs, so only a full-speed jump grabs it high up
+ for(let px=sx+9;px<sx+16;px++)for(let y=GY;y<ROWS;y++)sT(A,px,y,T.E);
+ const fx=sx+9+GOAL_GAP;sT(A,fx,GY-1,T.HD);A.goal={x:fx,hut:fx+6};deco(fx+2,fx+20);
+ return cropLevel(A,fx+24);}
+// cut the unused columns off the right end (the grid is stored row by row, so it has to be copied)
+function cropLevel(A,w){const t=new Uint8Array(w*A.h),d=new Uint8Array(w*A.h);for(let y=0;y<A.h;y++)for(let x=0;x<Math.min(w,A.w);x++){t[y*w+x]=A.t[y*A.w+x];d[y*w+x]=A.deco[y*A.w+x];}A.t=t;A.deco=d;A.w=w;return A;}
 
 /* ===== dungeon: a maze of rooms, a key, a locked door, then the boss ===== */
 const RW=30,RH=17;
@@ -102,15 +105,25 @@ function buildDungeon(w){const rnd=mulberry32(stageSeed(w,9)),R=()=>rnd(),ri=(a,
  for(const o of rooms){const ox=o.c*RW,oy=o.r*RH;
   if(linked(o.c,o.r,o.c+1,o.r))for(let y=RH-6;y<RH-2;y++){sT(A,ox+RW-1,oy+y,T.E);sT(A,ox+RW,oy+y,T.E);}
   if(linked(o.c,o.r,o.c,o.r-1)){for(let x=13;x<17;x++)sT(A,ox+x,oy,T.E);for(let x=13;x<17;x++){sT(A,ox+x,oy-1,T.E);sT(A,ox+x,oy-2,T.E);}
-   for(let y=oy-3;y<oy+RH-2;y++)sT(A,ox+14,y,T.VN);for(const x of[13,15,16])sT(A,ox+x,oy-2,T.PL);}}
+   for(let y=oy-6;y<oy+RH-2;y++)sT(A,ox+14,y,T.VN);// reaches 4 tiles above the upper floor so you can step off
+   for(const x of[13,15,16])sT(A,ox+x,oy-2,T.PL);}}
  for(const o of rooms){const ox=o.c*RW,oy=o.r*RH;
   const room={ox,oy,o};const hasUp=linked(o.c,o.r,o.c,o.r-1),hasDown=linked(o.c,o.r,o.c,o.r+1);
   if(o===keyRoom){fillRoomKey(A,room,R,ri);}else if(!(o.c===0&&o.r===rows-1))fillRoom(A,room,R,ri,w,hasUp||hasDown);
   else{A.spawn={x:ox+3,y:oy+RH-3};}
   if(o===doorRoom){// locked door on the room's far wall
    const dx=ox+RW-4,dy=oy+RH-4;sT(A,dx,dy,T.DR);sT(A,dx,dy+1,T.DR);A.door={x:dx,y:dy};for(let x=dx-3;x<dx;x++)for(let y=dy-1;y<dy+2;y++)if(gT(A,x,y)!==T.VN)sT(A,x,y,T.E);sD(A,dx-2,dy-1,DECO.torch);sD(A,dx+2,dy-1,DECO.torch);}}
+ // every keep has two power blocks: one in the first room, one in the room with the boss door
+ powerBlock(A,0,(rows-1)*RH,6);powerBlock(A,doorRoom.c*RW,doorRoom.r*RH,16);
  A.checks=[];return A;}
-function clearForVine(A,ox,oy){for(let y=0;y<RH;y++)for(let x=12;x<18;x++){const v=gT(A,ox+x,oy+y);if(v===T.SP||v===T.CR||v===T.HD)sT(A,ox+x,oy+y,T.E);}}
+// put a power block 4 tiles above a clear bit of floor, as close as possible to column 'want'
+function powerBlock(A,ox,oy,want){const free=x=>{for(let y=RH-9;y<RH-2;y++)if(gT(A,ox+x,oy+y)!==T.E)return false;return SOLID.has(gT(A,ox+x,oy+RH-2));};
+ const cols=[];for(let x=4;x<25;x++)if(x!==13&&x!==14&&x!==15)cols.push(x);cols.sort((a,b)=>Math.abs(a-want)-Math.abs(b-want));
+ let x=cols.find(c=>free(c)&&free(c-1)&&free(c+1));if(x===undefined)x=cols.find(free);
+ if(x===undefined){x=12;for(let y=RH-9;y<RH-2;y++)sT(A,ox+x,oy+y,T.E);sT(A,ox+x,oy+RH-2,T.WL);}
+ sT(A,ox+x,oy+RH-6,T.Q);A.items[(ox+x)+','+(oy+RH-6)]='power';}
+function clearForVine(A,ox,oy){for(const x of[9,10,11,18,19,20])if(gT(A,ox+x,oy+RH-2)===T.SP)sT(A,ox+x,oy+RH-2,T.WL);// no spikes right where you step off the vine
+ for(let y=0;y<RH;y++)for(let x=12;x<18;x++){const v=gT(A,ox+x,oy+y);if(v===T.SP||v===T.CR||v===T.HD)sT(A,ox+x,oy+y,T.E);}}
 function fillRoom(A,{ox,oy},R,ri,w,shaft){const fy=oy+RH-3,type=Math.floor(R()*6);const ent=(kind,tx,ty,o={})=>A.ents.push(Object.assign({kind,tx,ty},o));
  const plat=(x,y,n,t=T.PL)=>{for(let i=0;i<n;i++)sT(A,ox+x+i,oy+y,t);};
  if(type===0){// spike floor with stepping stones
@@ -136,6 +149,7 @@ function buildBossRoom(w){const A=newLevel(RW,RH,'boss');A.set='keep';A.bg='keep
  for(let y=0;y<RH;y++)for(let x=0;x<RW;x++)sT(A,x,y,(x===0||x===RW-1||y===0||y>=RH-2)?T.WL:T.E);
  for(let x=3;x<7;x++)sT(A,x,RH-6,T.PL);for(let x=23;x<27;x++)sT(A,x,RH-6,T.PL);
  for(let x=4;x<RW-2;x+=8)sD(A,x,4,DECO.banner);for(let x=2;x<RW;x+=9)sD(A,x,8,DECO.torch);
+ sT(A,9,RH-6,T.Q);A.items['9,'+(RH-6)]='power';// a power-up for the fight
  A.spawn={x:3,y:RH-3};A.ents.push({kind:'boss1',tx:22,ty:RH-5,world:w});return A;}
 
 function buildLevel(w,s){if(s===4)return buildDungeon(w);return buildStage(w,s+1);}

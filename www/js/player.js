@@ -5,7 +5,7 @@
 const CHARS={
  pip:{name:'PIP',desc:['THE ALL-ROUNDER','STEADY AND EASY TO CONTROL'],walk:2.1,run:3.1,acc:0.09,runAcc:0.11,air:0.07,jump:4.9,jumpRun:0.35,gHold:0.17,gRel:0.48,fall:5,stats:[3,3,3]},
  poppy:{name:'POPPY',desc:['POWER JUMPER','JUMPS HIGHEST. PRESS DOWN IN THE','AIR TO GROUND POUND AND SMASH BRICKS'],walk:1.85,run:2.7,acc:0.085,runAcc:0.1,air:0.065,jump:5.8,jumpRun:0.3,gHold:0.18,gRel:0.5,fall:5.5,pound:true,stats:[2,5,2]},
- juniper:{name:'JUNIPER',desc:['ACROBAT','FLOATY JUMPS, STEER WHERE YOU LAND.','PRESS JUMP IN THE AIR TO TWIRL'],walk:2.0,run:2.9,acc:0.09,runAcc:0.11,air:0.12,jump:4.25,jumpRun:0.3,gHold:0.12,gRel:0.3,fall:3.0,twirl:true,stats:[3,3,5]},
+ juniper:{name:'JUNIPER',desc:['ACROBAT','FLOATY JUMPS, STEER WHERE YOU LAND.','PRESS JUMP IN THE AIR TO TWIRL'],walk:1.7,run:2.4,acc:0.08,runAcc:0.09,air:0.1,jump:4.5,jumpRun:0.1,gHold:0.145,gRel:0.36,fall:3.4,airCap:true,twirl:true,stats:[2,3,5]},
  bandit:{name:'BANDIT',desc:['CLIMBER','CLINGS TO WALLS, CLIMBS UP THEM','AND WALL-JUMPS. A BIT SLOWER'],walk:1.8,run:2.6,acc:0.1,runAcc:0.12,air:0.08,jump:5.0,jumpRun:0.3,gHold:0.17,gRel:0.48,fall:5,climb:true,stats:[2,3,4]},
 };
 const CHAR_ORDER=['pip','poppy','juniper','bandit'];
@@ -31,19 +31,31 @@ function updPlayer(){const p=player,c=CH();
  if(wantC&&!p.crouch){p.crouch=true;setH(p,SMALL_H);}
  else if(!wantC&&p.crouch){if(!boxHits(p.x,p.y+p.h-BIG_H,p.w,BIG_H)){p.crouch=false;setH(p,BIG_H);}}
  // vines: everyone can climb them
- const cxT=Math.floor((p.x+p.w/2)/TS),vineAt=ty=>gT(G.A,cxT,ty)===T.VN||G.vineSet.has(cxT+','+ty);
+ let cxT=Math.floor((p.x+p.w/2)/TS);const vineAt=ty=>gT(G.A,cxT,ty)===T.VN||G.vineSet.has(cxT+','+ty);
  const onVine=vineAt(Math.floor((p.y+p.h/2)/TS))||vineAt(Math.floor((p.y+4)/TS));
- if(!p.climb&&onVine&&(P('up')||(H('up')&&!p.onGround))){p.climb=true;p.vx=0;p.vy=0;p.x=cxT*TS+(TS-p.w)/2;p.pounding=0;p.cling=0;}
- if(p.climb){p.vx=0;p.vy=H('up')?-1.3:H('down')?1.3:0;
-  if(p.vy<0&&!vineAt(Math.floor((p.y+p.vy+2)/TS)))p.vy=0;if(!onVine)p.climb=false;
+ if(p.vineOff>0)p.vineOff--;
+ let vineBelow=false;if(p.onGround&&P('down')&&!p.climb){const fy=Math.floor((p.y+p.h+2)/TS),mid=cxT;for(const c of[mid,Math.floor((p.x-8)/TS),Math.floor((p.x+p.w+8)/TS)]){cxT=c;if(vineAt(fy)){vineBelow=true;break;}}if(!vineBelow)cxT=mid;}
+ if(!p.climb&&!p.mantle&&!p.vineOff&&((onVine&&(P('up')||(H('up')&&!p.onGround)))||vineBelow)){if(p.crouch){p.crouch=false;setH(p,BIG_H);}p.climb=true;p.climbT=0;p.onGround=false;p.vx=0;p.vy=0;p.x=cxT*TS+(TS-p.w)/2;p.pounding=0;p.cling=0;}
+ if(p.climb){p.climbT++;p.vx=0;p.vy=H('up')?-1.3:H('down')?1.3:0;
+  if(p.vy<0&&!vineAt(Math.floor((p.y+p.vy+2)/TS)))p.vy=0;if(!onVine&&!vineBelow)p.climb=false;
   if(P('jump')){p.climb=false;p.vy=-4.2;p.jumping=true;SFX.jump();}
-  else if(H('left')||H('right')){if(!p.climbSide){p.climbSide=1;const d=H('right')?1:-1;p.climb=false;p.face=d;p.vx=d*1.4;p.vy=-1.6;}}else p.climbSide=0;
+  else if(H('left')||H('right')){// next to a floor or platform: walk off onto it. Otherwise let go of the vine (but not while still climbing up or down)
+   const d=H('right')?1:-1,feet=p.y+p.h,fx=cxT+d;let ly=-1;
+   for(let ty=Math.floor((feet-6)/TS);ty<=Math.floor((feet+40)/TS);ty++){const t=gT(G.A,fx,ty);if((SOLID.has(t)||ONEWAY.has(t))&&!SOLID.has(gT(G.A,fx,ty-1))){ly=ty*TS;break;}}
+   const moving=H('up')||H('down');
+   if(ly>=0&&(!moving||p.climbT>14)&&!boxHits(p.x+d*TS,Math.min(p.y,ly-p.h),p.w,p.h)){p.climb=false;p.vineOff=16;p.face=d;p.y=Math.min(p.y,ly-p.h-0.01);p.vx=d*1.6;p.vy=-0.8;}
+   else if(!moving){p.climb=false;p.vineOff=16;p.face=d;p.vx=d*1.4;p.vy=-1.6;}}
   if(p.climb){p.prevB=p.y+p.h;p.y+=p.vy;if(boxHits(p.x,p.y,p.w,p.h)){p.y-=p.vy;if(p.vy>0)p.climb=false;}p.anim+=Math.abs(p.vy)*0.25;checkTiles();return;}}
+ if(p.mantle){const m=p.mantle,ty=m.top-p.h;// Bandit pulls himself up over the edge
+  p.vx=0;p.vy=0;p.anim+=0.2;if(p.y>ty)p.y=Math.max(ty,p.y-2);else{p.y=ty;p.x=approach(p.x,m.x,1.6);if(p.x===m.x){p.mantle=null;p.cling=0;p.clingDir=0;p.onGround=true;p.coyote=6;p.twirled=false;}}
+  p.prevB=p.y+p.h;checkTiles();return;}
  let dir=(H('right')?1:0)-(H('left')?1:0);if(p.lockX>0)dir=Math.sign(p.vx)||dir;
  if(p.crouch&&p.onGround)dir=0;if(p.pounding)dir=0;
  const run=!water&&H('fire');
  const max=water?1.3:run?c.run:c.walk,acc=water?0.05:(p.onGround?(run?c.runAcc:c.acc):c.air);
- if(dir){if(p.vx*dir<0&&p.onGround){p.vx+=dir*0.22;p.skid=true;}else{p.skid=false;p.vx+=dir*acc;if(Math.abs(p.vx)>max)p.vx=approach(p.vx,dir*max,p.onGround?0.12:0.04);}if(p.onGround||water||c.twirl)p.face=dir;}
+ if(dir){if(p.vx*dir<0&&p.onGround){p.vx+=dir*0.22;p.skid=true;}else{p.skid=false;
+   // airCap: no speeding up past top speed in the air. Juniper steers so strongly there that she used to reach 3x her speed
+   if(c.airCap&&p.vx*dir>=max)p.vx=approach(p.vx,dir*max,0.08);else p.vx+=dir*acc;if(Math.abs(p.vx)>max)p.vx=approach(p.vx,dir*max,p.onGround?0.12:0.04);}if(p.onGround||water||c.twirl)p.face=dir;}
  else{p.skid=false;p.vx=approach(p.vx,0,p.onGround?(p.crouch?0.05:0.09):0.02);}
  if(P('jump'))p.jbuf=6;else if(p.jbuf>0)p.jbuf--;
  if(p.onGround){p.coyote=6;p.twirled=false;}else if(p.coyote>0)p.coyote--;
@@ -53,27 +65,32 @@ function updPlayer(){const p=player,c=CH();
   if(wall&&dir===side&&(p.vy>-1||p.cling)){if(!p.cling)SFX.cling();p.cling=side;p.clingDir=side;p.face=side;}else if(!wall||dir===-p.cling)p.cling=0;}
  else p.cling=0;
  if(p.cling){p.vx=0;p.vy=H('up')?-1.1:H('down')?2.2:Math.min(p.vy+0.1,0.5);
+  // reached the top of the wall: climb onto it if there is room to stand
+  const wx=Math.floor((p.cling>0?p.x+p.w+2:p.x-3)/TS);let wr=Math.floor((p.y+1)/TS);
+  if(H('up')&&p.jbuf<=0&&!SOLID.has(gT(G.A,wx,wr))){const last=Math.floor((p.y+p.h-1)/TS);while(wr<=last&&!SOLID.has(gT(G.A,wx,wr)))wr++;
+   const top=wr*TS,mx=p.cling>0?wx*TS+1:(wx+1)*TS-p.w-1;
+   if(wr<=last&&!boxHits(p.x,top-p.h,p.w,p.h)&&!boxHits(mx,top-p.h,p.w,p.h)){p.mantle={top,x:mx};p.vy=0;return;}}
   if(p.vy<0&&!boxHits(p.x+(p.cling>0?p.w:-1),p.y-2,1,4))p.vy=0;
   if(p.jbuf>0){p.jbuf=0;p.vx=-p.cling*2.6;p.vy=-4.6;p.face=-p.cling;p.lockX=12;p.cling=0;p.clingDir=0;p.jumping=true;SFX.walljump();}}
  if(water){if(P('jump')){p.vy=-2.1;SFX.swim();p.swimT=12;}if(p.swimT>0)p.swimT--;p.vy=Math.min(p.vy+0.07,1.4);p.jumping=false;}
  else if(!p.cling){
   if(p.jbuf>0&&p.coyote>0){p.vy=-(c.jump+c.jumpRun*Math.min(Math.abs(p.vx),3.1)/3.1);p.jumping=true;p.coyote=0;p.jbuf=0;p.onGround=false;p.plat=null;(c.jump>5?SFX.jumpHi:SFX.jump)();}
   // Juniper: one twirl per jump - she hangs in the air for a moment
-  else if(c.twirl&&P('jump')&&!p.onGround&&!p.twirled&&p.coyote===0){p.twirled=true;p.twirlT=26;p.vy=Math.min(p.vy,-1.4);p.jbuf=0;SFX.twirl();}
+  else if(c.twirl&&P('jump')&&!p.onGround&&!p.twirled&&p.coyote===0){p.twirled=true;p.twirlT=14;p.vy=Math.min(p.vy,-0.7);p.jbuf=0;SFX.twirl();}
   // Poppy: ground pound
   if(c.pound&&P('down')&&!p.onGround&&!p.pounding&&!p.climb){p.pounding=1;p.vx=0;p.vy=0;SFX.pound();}
   if(p.pounding){p.pounding++;p.vy=p.pounding<10?0:7;}
   else if(p.twirlT>0){p.twirlT--;p.vy=Math.min(p.vy+0.05,0.35);}
   else{const g=(p.vy<0&&H('jump')&&p.jumping)?c.gHold:c.gRel;if(p.vy>=0)p.jumping=false;p.vy=Math.min(p.vy+g,c.fall);}}
  // shoot fireballs
- if(P('fire')&&SAVE.power===2&&G.fbs.length<2&&!p.crouch&&!p.cling){G.fbs.push({x:p.face>0?p.x+p.w:p.x-8,y:p.y+8,w:8,h:8,vx:p.face*3.8,vy:1});p.shoot=8;SFX.shoot();}
+ if(P('fire')&&SAVE.power===2&&G.fbs.length<2&&!p.crouch&&!p.cling){G.fbs.push({x:p.face>0?p.x+p.w-4:p.x-FB+4,y:p.y+5,w:FB,h:FB,vx:p.face*4,vy:1,trail:[]});p.shoot=8;SFX.shoot();}
  movePlayer();
  checkTiles();
  if(p.onGround){if(Math.abs(p.vx)>0.05)p.anim+=Math.abs(p.vx)*0.22;else p.anim=0;}
  if(water)p.anim+=0.15;
  if(p.y>G.A.h*TS+24&&!p.dying)killPlayer();
  // checkpoints and the goal post
- for(const cp of G.A.checks)if(!cp.on&&p.x>cp.x*TS){cp.on=true;G.cp={x:cp.x,y:cp.y};SFX.checkpoint();sparkle(cp.x*TS+8,cp.y*TS-30,8);G.toast={txt:'CHECKPOINT!',t:90};}
+ for(const cp of G.A.checks)if(!cp.on&&p.x>cp.x*TS){cp.on=true;G.cp={x:cp.x,y:cp.y};saveCp();SFX.checkpoint();sparkle(cp.x*TS+8,cp.y*TS-30,8);G.toast={txt:'CHECKPOINT!',t:90};}
  if(G.A.goal&&!p.goal){const pole=G.A.goal.x*TS+7;if(p.x+p.w>=pole&&p.x<=pole+2)startGoal();}}
 
 function movePlayer(){const p=player;
@@ -112,7 +129,7 @@ function checkTiles(){const p=player,A=G.A;
  if(p.onGround){const ty=Math.floor((p.y+p.h+1)/TS);for(const tx of[Math.floor((p.x+1)/TS),Math.floor((p.x+p.w-1)/TS)])if(gT(A,tx,ty)===T.CR){const k=tx+','+ty;G.crumble[k]=(G.crumble[k]||0)+1;}}
  for(const k in G.crumble){if(++G.crumble[k]>26){const[tx,ty]=k.split(',').map(Number);sT(A,tx,ty,T.E);delete G.crumble[k];SFX.crumble();G.parts.push({type:'fallblock',x:tx*TS,y:ty*TS,vy:0,t:0});}}
  // the locked dungeon door
- if(A.door){const d=A.door;if(p.x+p.w>d.x*TS-2&&p.x<d.x*TS+TS+2&&p.y+p.h>d.y*TS&&p.y<d.y*TS+32){if(G.hasKey){enterBoss();}else if(!G.toast)G.toast={txt:'LOCKED! FIND THE KEY',t:100};}}}
+ if(A.door){const d=A.door;if(p.x+p.w>d.x*TS-2&&p.x<d.x*TS+TS+2&&p.y+p.h>d.y*TS&&p.y<d.y*TS+32){if(G.hasKey){G.toBoss=true;}else if(!G.toast)G.toast={txt:'LOCKED! FIND THE KEY',t:100};}}}
 
 function collectPower(type){const p=player;
  if(type==='berry'){if(SAVE.power===0){SAVE.power=1;setH(p,BIG_H);p.grow=30;SFX.power();}else SFX.power();addScore(1000,p.x,p.y);}
@@ -123,7 +140,7 @@ function hurtPlayer(){const p=player;if(p.inv>0||p.star>0||p.dying||p.goal)retur
  if(SAVE.power>=2){SAVE.power=1;p.inv=120;SFX.shrink();}
  else if(SAVE.power===1){SAVE.power=0;if(p.crouch)p.crouch=false;setH(p,SMALL_H);p.inv=120;SFX.shrink();}
  else killPlayer();}
-function killPlayer(){const p=player;if(p.dying)return;p.dying=1;p.vy=-5;p.vx=0;p.star=0;p.climb=false;p.cling=0;p.pounding=0;stopSong();SFX.die();}
+function killPlayer(){const p=player;if(p.dying)return;p.dying=1;p.vy=-5;p.vx=0;p.star=0;p.climb=false;p.cling=0;p.mantle=null;p.pounding=0;stopSong();SFX.die();}
 
 /* ----- reaching the lantern post ----- */
 function startGoal(){const p=player,pole=G.A.goal.x*TS+7;const top=(GY-10)*TS;const frac=clamp(1-(p.y+p.h-top)/(10*TS),0,1);

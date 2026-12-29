@@ -33,8 +33,8 @@ A game controller works on PC too.
 
 - **Pip**: the all-rounder. Steady and easy to control.
 - **Poppy**: the power jumper. Jumps highest; press down in the air to ground-pound and smash bricks.
-- **Juniper**: the acrobat. Floaty jumps you can steer; press jump again in the air to twirl and hang for a moment.
-- **Bandit**: the climber. Clings to walls, climbs them and wall-jumps, but runs a bit slower.
+- **Juniper**: the acrobat. Floaty jumps you can steer; press jump again in the air to twirl and hang for a moment. She runs slower than the others.
+- **Bandit**: the climber. Clings to walls, climbs them, pulls himself up onto the top and wall-jumps, but runs a bit slower.
 
 ## For developers
 

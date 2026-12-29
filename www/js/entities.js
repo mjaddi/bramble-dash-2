@@ -6,7 +6,8 @@ const overlap=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 function boxHits(x,y,w,h){const A=G.A;const x0=Math.floor(x/TS),x1=Math.floor((x+w-0.01)/TS),y0=Math.floor(y/TS),y1=Math.floor((y+h-0.01)/TS);
  for(let ty=y0;ty<=y1;ty++)for(let tx=x0;tx<=x1;tx++)if(SOLID.has(gT(A,tx,ty)))return true;return false;}
 function oneWayBelow(x,w,prevB,newB){const A=G.A;const ty=Math.floor(newB/TS);if(Math.floor(prevB/TS)>=ty+1||prevB>ty*TS+0.01)return -1;
- for(let tx=Math.floor(x/TS);tx<=Math.floor((x+w-0.01)/TS);tx++)if(ONEWAY.has(gT(A,tx,ty)))return ty*TS;return -1;}
+ for(let tx=Math.floor(x/TS);tx<=Math.floor((x+w-0.01)/TS);tx++){const t=gT(A,tx,ty);// the vine in a keep's floor opening can be walked across (press down to climb into it)
+  if(ONEWAY.has(t)||(t===T.VN&&ONEWAY.has(gT(A,tx-1,ty))))return ty*TS;}return -1;}
 // generic walker physics for enemies and items
 function walkPhys(e,grav=0.3,turnAtLedge=false){
  e.vy=Math.min(e.vy+grav,5);
@@ -62,7 +63,7 @@ function spawnItem(type,tx,ty){if(type==='vine'){G.vines.push({tx,ty:ty-1,top:ty
 
 /* ----- defeating enemies ----- */
 function killFlip(e,dir=1){e.dead=true;e.flipping=true;e.enemy=false;e.vy=-3;e.vx=dir*0.9;}
-function stompEnemy(e){SFX.stomp();addScore(200*(1+Math.min(player.combo,4)),e.x,e.y-6);player.combo++;
+function stompEnemy(e){e.stomps=(e.stomps||0)+1;SFX.stomp();addScore(200*(1+Math.min(player.combo,4)),e.x,e.y-6);player.combo++;
  if(e.kind==='mudling'){e.dead=true;e.enemy=false;e.squash=30;}
  else if(e.kind==='shellG'||e.kind==='shellR'){if(e.state==='spin'){e.state='shell';e.vx=0;e.t=0;}else{e.state='shell';e.vx=0;e.t=0;e.y+=0;}}
  else if(e.kind==='buzzer'||e.kind==='bat'||e.kind==='spider'){killFlip(e,player.face);}
@@ -73,7 +74,7 @@ const U={};
 U.mudling=e=>{if(e.squash){if(--e.squash<=0)e.remove=true;return;}walkPhys(e);};
 U.shellG=U.shellR=e=>{if(e.state==='walk')walkPhys(e,0.3,e.color==='R');
  else if(e.state==='shell'){walkPhys(e);e.vx=0;if(++e.t>420){e.state='walk';e.vx=player.x<e.x?-0.42:0.42;}}
- else{walkPhys(e);if(e.hitWall)SFX.bump();// a spinning shell knocks out other enemies
+ else{walkPhys(e);if(!onScreen(e,60)){e.remove=true;return;}if(e.hitWall)SFX.bump();// a spinning shell knocks out other enemies
   for(const o of G.ents)if(o!==e&&o.enemy&&!o.dead&&!o.boss&&overlap(e,o)){killFlip(o,Math.sign(e.vx));addScore(200,o.x,o.y);SFX.kick();}}};
 U.thistle=e=>walkPhys(e);
 U.buzzer=e=>{e.t++;e.x+=e.vx;e.y=e.baseY+Math.sin(e.t*0.05)*(e.amp||16);if(boxHits(e.x,e.y,e.w,e.h))e.vx=-e.vx;};
@@ -90,7 +91,7 @@ U.spider=e=>{e.t++;if(e.state==='wait'){if(Math.abs(player.x+6-(e.x+6))<40&&play
 U.thornbar=e=>{e.ang+=e.speed;const p=player;if(p.inv>0||p.star>0||p.dying)return;
  for(let i=1;i<=e.len;i++){const bx=e.cx+Math.cos(e.ang)*i*9,by=e.cy+Math.sin(e.ang)*i*9;if(bx>p.x-3&&bx<p.x+p.w+3&&by>p.y-3&&by<p.y+p.h+3){hurtPlayer();break;}}};
 U.mover=e=>{const ox=e.x;e.x+=e.dir*0.8;if(e.x>e.x0+e.range||e.x<e.x0)e.dir=-e.dir;e.dx=e.x-ox;e.dy=0;};
-U.key=e=>{e.t++;e.y=e.baseY+Math.sin(e.t*0.08)*2;if(overlap(e,player)){e.remove=true;G.hasKey=true;SFX.key();sparkle(e.x+6,e.y+6,8);G.toast={txt:'YOU FOUND THE KEY!',t:150};}};
+U.key=e=>{e.t++;e.y=e.baseY+Math.sin(e.t*0.08)*2;if(overlap(e,player)){e.remove=true;G.hasKey=true;SFX.key();sparkle(e.x+6,e.y+6,8);G.cp={x:e.tx,y:e.ty+1};saveCp();G.toast={txt:'YOU FOUND THE KEY! PROGRESS SAVED',t:150};}};
 U.item=e=>{if(e.emerge>0){e.y-=0.75;if(--e.emerge===0){if(e.type==='berry'||e.type==='oneup')e.vx=1;if(e.type==='star'){e.vx=1.3;e.vy=-3;}}return;}
  if(e.type==='bloom')return;walkPhys(e,e.type==='star'?0.2:0.3);if(e.type==='star'&&e.onGround)e.vy=-4.2;};
 U.boss1=e=>bossThornback(e);
@@ -110,16 +111,24 @@ function touchPlayer(e){const p=player;if(p.dying||e.dead||!overlap(e,p))return;
  if(p.pounding&&!e.spiky){killFlip(e,p.face);addScore(200,e.x,e.y);SFX.kick();return;}
  const falling=p.vy>0.5&&p.prevB<=e.y+Math.max(6,p.vy+2);
  if((e.kind==='shellG'||e.kind==='shellR')&&e.state==='shell'){// kick the shell
-  if(falling){stompEnemy(e);p.vy=-3.5;return;}e.state='spin';e.vx=(p.x+p.w/2<e.x+e.w/2?1:-1)*3.8;e.x+=e.vx*2;SFX.kick();addScore(400,e.x,e.y);p.kickT=10;return;}
- if(falling&&!e.spiky&&!e.noStomp){stompEnemy(e);p.vy=H('jump')?-5.2:-3.4;p.jumping=H('jump');p.twirled=false;return;}
+  const d=p.x+p.w/2<e.x+e.w/2||(p.x+p.w/2===e.x+e.w/2&&p.face>0)?1:-1;
+  e.state='spin';e.vx=d*3.8;if(!boxHits(e.x+e.vx*2,e.y,e.w,e.h))e.x+=e.vx*2;SFX.kick();addScore(400,e.x,e.y);p.kickT=24;
+  // landing on it a second time: the shell shoots one way and you hop off the other way
+  if(falling){p.y=Math.min(p.y,e.y-p.h);p.vy=-2.6;p.jumping=false;p.vx=-d*1.8;p.lockX=14;p.twirled=false;}return;}
+ if(falling&&!e.spiky&&!e.noStomp){if(e.state==='spin'&&e.stomps>=2)killFlip(e,p.face);// never more than two bounces on one shell
+  else stompEnemy(e);p.y=Math.min(p.y,e.y-p.h);p.vy=H('jump')?-5.2:-3.4;p.jumping=H('jump');p.twirled=false;return;}
  if((e.kind==='shellG'||e.kind==='shellR')&&p.kickT>0)return;
  hurtPlayer();}
 
 /* ----- fireballs (player) ----- */
-function updFire(){for(const f of G.fbs){f.t=(f.t||0)+1;f.x+=f.vx;if(boxHits(f.x,f.y,8,8)){f.dead=true;puff(f.x+4,f.y+4,2);continue;}
-  f.vy=Math.min(f.vy+0.35,4);f.y+=f.vy;if(boxHits(f.x,f.y,8,8)){if(f.vy>0){f.y=Math.floor((f.y+8)/TS)*TS-8;f.vy=-2.8;}else f.dead=true;}
+const FB=14; // fireball size
+function fireBurst(x,y){G.parts.push({type:'boom',x,y,t:0});for(let i=0;i<10;i++){const a=i/10*Math.PI*2+Math.random()*0.5,v=1+Math.random()*1.6;G.parts.push({type:'ember',x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-0.4,t:0,r:3});}G.shake=Math.max(G.shake,4);}
+function updFire(){for(const f of G.fbs){f.t=(f.t||0)+1;f.trail.unshift({x:f.x+FB/2,y:f.y+FB/2});if(f.trail.length>7)f.trail.pop();
+  if(f.t%2===0)G.parts.push({type:'ember',x:f.x+FB/2,y:f.y+FB/2,vx:-f.vx*0.12+(Math.random()-0.5)*0.8,vy:-0.3-Math.random()*0.7,t:0,r:2});
+  f.x+=f.vx;if(boxHits(f.x,f.y,FB,FB)){f.dead=true;fireBurst(f.x+FB/2,f.y+FB/2);continue;}
+  f.vy=Math.min(f.vy+0.35,4);f.y+=f.vy;if(boxHits(f.x,f.y,FB,FB)){if(f.vy>0){f.y=Math.floor((f.y+FB)/TS)*TS-FB;f.vy=-2.8;}else{f.dead=true;fireBurst(f.x+FB/2,f.y+FB/2);continue;}}
   if(f.x<G.cam.x-20||f.x>G.cam.x+VW+20||f.y>G.A.h*TS)f.dead=true;
-  for(const e of G.ents)if(e.enemy&&!e.dead&&overlap({x:f.x,y:f.y,w:8,h:8},e)){f.dead=true;if(e.boss){bossHurt(e,1);}else{killFlip(e,Math.sign(f.vx));addScore(200,e.x,e.y);SFX.kick();}break;}}
+  for(const e of G.ents)if(e.enemy&&!e.dead&&overlap(f,e)){f.dead=true;fireBurst(f.x+FB/2,f.y+FB/2);if(e.boss){bossHurt(e,1);}else{killFlip(e,Math.sign(f.vx));addScore(200,e.x,e.y);SFX.kick();}break;}}
  G.fbs=G.fbs.filter(f=>!f.dead);
  for(const s of G.shots){s.x+=s.vx;s.vy+=0.12;s.y+=s.vy;if(s.y>G.A.h*TS||boxHits(s.x,s.y,6,6))s.dead=true;else if(overlap({x:s.x,y:s.y,w:6,h:6},player)&&!player.dying)hurtPlayer();}
  G.shots=G.shots.filter(s=>!s.dead);}

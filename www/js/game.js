@@ -5,18 +5,23 @@ const STATE={};
 function setState(s){state=s;stT=0;menuI=0;}
 
 /* ===== starting and ending levels ===== */
-function startLevel(w,s,fromCp){G.world=w;G.stage=s;const A=buildLevel(w,s);loadArea(A);G.time=A.time;
- G.gotStar=false;if(!fromCp){G.cp=null;G.hasKey=false;}
+// Progress inside a stage (checkpoint flag, keep key, boss door) is saved per stage in SAVE.cps
+const cpKey=()=>G.world+'-'+G.stage;
+function saveCp(){SAVE.cps[cpKey()]=Object.assign({},G.cp,{key:G.hasKey,star:!!G.gotStar});writeSave();}
+function startLevel(w,s){G.world=w;G.stage=s;const A=buildLevel(w,s);loadArea(A);G.time=A.time;
+ const cp=SAVE.cps[cpKey()]||null;G.cp=cp;G.hasKey=!!(cp&&cp.key);G.gotStar=!!(cp&&cp.star);if(G.hasKey)G.ents=G.ents.filter(e=>e.kind!=='key');
  if(G.cp&&G.cp.boss){enterBoss(true);return;}
  const sp=G.cp?{x:G.cp.x,y:G.cp.y+1}:A.spawn;
  if(G.cp)for(const c of A.checks)if(c.x<=G.cp.x)c.on=true;
- player=makePlayer(sp.x*TS+2,sp.y*TS);snapCam();playSong(A.song);setState('card');}
-function loadArea(A){G.A=A;G.ents=A.ents.map(mkEnt);G.parts=[];G.fbs=[];G.shots=[];G.vines=[];G.vineSet=new Set();G.bumps=[];G.crumble={};G.toast=null;G.shake=0;G.bossDown=false;}
-function enterBoss(fromCp){const w=G.world;const A=buildBossRoom(w);loadArea(A);if(!fromCp)SFX.door();G.cp={boss:true};G.hasKey=true;
+ player=makePlayer(sp.x*TS+2,sp.y*TS);if(G.cp)player.inv=120;snapCam();playSong(A.song);setState('card');}
+function loadArea(A){G.A=A;G.ents=A.ents.map(mkEnt);G.parts=[];G.fbs=[];G.shots=[];G.vines=[];G.vineSet=new Set();G.bumps=[];G.crumble={};G.toast=null;G.shake=0;G.bossDown=false;G.toBoss=false;}
+function enterBoss(fromCp){const w=G.world;const A=buildBossRoom(w);loadArea(A);if(!fromCp)SFX.door();G.cp={boss:true};G.hasKey=true;saveCp();G.time=Math.max(G.time,250);
  player=makePlayer(A.spawn.x*TS,A.spawn.y*TS);snapCam();playSong('boss');G.toast={txt:'THORNBACK APPEARS!',t:120};if(fromCp)setState('card');}
-function afterDeath(){SAVE.lives--;SAVE.power=0;writeSave();if(SAVE.lives<=0){stopSong();SFX.gameover();setState('gameover');return;}startLevel(G.world,G.stage,true);}
-function stageClear(){const k=G.world+'-'+G.stage;SAVE.cleared[k]=true;if(G.gotStar)SAVE.stars[k]=true;SAVE.node=Math.min(4,G.stage+1);writeSave();goMap(G.world,SAVE.node,G.stage);}
-function worldClear(){const w=G.world;SAVE.cleared[w+'-4']=true;SAVE.lanterns[w]=true;stopSong();SFX.lantern();writeSave();setState('worldclear');}
+function afterDeath(){SAVE.lives--;SAVE.power=0;writeSave();if(SAVE.lives<=0){stopSong();SFX.gameover();setState('gameover');return;}
+ // back to the map: you can change hero there, then carry on from the last checkpoint
+ const cp=SAVE.cps[cpKey()];goMap(G.world,G.stage);STATE.toast={txt:(cp?(cp.boss?'BOSS DOOR SAVED':cp.key?'KEY SAVED':'CHECKPOINT SAVED')+'. ':'')+'TRY AGAIN OR CHANGE HERO!',t:200};}
+function stageClear(){const k=G.world+'-'+G.stage;SAVE.cleared[k]=true;delete SAVE.cps[k];if(G.gotStar)SAVE.stars[k]=true;SAVE.node=Math.min(4,G.stage+1);writeSave();goMap(G.world,SAVE.node,G.stage);}
+function worldClear(){const w=G.world;SAVE.cleared[w+'-4']=true;delete SAVE.cps[w+'-4'];SAVE.lanterns[w]=true;stopSong();SFX.lantern();writeSave();setState('worldclear');}
 function snapCam(){const p=player;G.cam.x=clamp(p.x-VW*0.4,0,Math.max(0,G.A.w*TS-VW));G.cam.y=clamp(p.y-VH*0.55,0,Math.max(0,G.A.h*TS-VH));}
 
 /* ===== play update ===== */
@@ -24,10 +29,13 @@ function updPlay(){G.frame++;
  if(P('start')){paused=true;SFX.pause();setState('pause');return;}
  if(player.grow>0)player.grow--;
  updPlayer();if(state!=='play')return;
+ // enter the boss room only after the player's update is finished: doing it halfway left the old
+ // position (deep in the maze) to be checked against the small boss room, which counted as falling out
+ if(G.toBoss){enterBoss();return;}
  updEnts();updFire();updVines();
  for(const b of G.bumps)b.t++;G.bumps=G.bumps.filter(b=>b.t<10);
- for(const q of G.parts){q.t++;if(q.type==='debris'||q.type==='coinpop'||q.type==='fallblock'){q.vy=(q.vy||0)+(q.type==='coinpop'?0.25:0.3);q.y+=q.vy;q.x+=q.vx||0;}else if(q.type==='dust'||q.type==='spark'){q.x+=q.vx;q.y+=q.vy;}else if(q.type==='pts')q.y-=0.5;}
- G.parts=G.parts.filter(q=>q.t<(q.type==='pts'?50:q.type==='coinpop'?28:q.type==='dust'?18:q.type==='spark'?22:90));
+ for(const q of G.parts){q.t++;if(q.type==='debris'||q.type==='coinpop'||q.type==='fallblock'){q.vy=(q.vy||0)+(q.type==='coinpop'?0.25:0.3);q.y+=q.vy;q.x+=q.vx||0;}else if(q.type==='dust'||q.type==='spark'||q.type==='ember'){q.x+=q.vx;q.y+=q.vy;}else if(q.type==='pts')q.y-=0.5;}
+ G.parts=G.parts.filter(q=>q.t<(q.type==='pts'?50:q.type==='coinpop'?28:q.type==='dust'?18:q.type==='spark'||q.type==='ember'?22:q.type==='boom'?16:90));
  if(G.toast&&--G.toast.t<=0)G.toast=null;if(G.shake>0)G.shake--;
  // timer
  if(!player.goal&&!player.dying&&G.frame%40===0&&G.time>0){G.time--;if(G.time===100){SFX.hurry();}if(G.time===0)killPlayer();}
@@ -94,11 +102,17 @@ function drawEnts(){const ox=-Math.round(G.cam.x),oy=-Math.round(G.cam.y);
   if(e.boss){if(e.shake)x+=e.shake;if(e.inv>0&&(G.frame>>2)&1)continue;if(e.flipping||e.state==='down'){ctx.save();ctx.translate(Math.round(x+w/2),Math.round(y+h/2));ctx.scale(e.face>0?-1:1,-1);spr(n,-w/2,-h/2);ctx.restore();continue;}}
   if(e.flipping){ctx.save();ctx.translate(Math.round(x+w/2),Math.round(y+h/2));ctx.scale(1,-1);spr(n,-w/2,-h/2,e.vx>0);ctx.restore();continue;}
   const flip=e.kind==='boss1'?e.face>0:(e.vx>0&&e.kind!=='key');spr(n,x,y,flip);}
- for(const f of G.fbs)spr('fire_'+((G.frame>>2)&1),f.x+ox,f.y+oy);
+ for(const f of G.fbs)drawFireball(f,ox,oy);
  for(const s of G.shots)spr('thorn',s.x+ox-1,s.y+oy-1,s.vx>0);}
+const disc=(x,y,r,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.arc(Math.round(x),Math.round(y),r,0,7);ctx.fill();};
+function drawFireball(f,ox,oy){const cx=f.x+FB/2+ox,cy=f.y+FB/2+oy,fl=(G.frame>>1)&1;
+ ctx.save();ctx.globalCompositeOperation='lighter';const g=ctx.createRadialGradient(cx,cy,3,cx,cy,28);g.addColorStop(0,'rgba(255,170,60,0.6)');g.addColorStop(1,'rgba(255,80,20,0)');ctx.fillStyle=g;ctx.fillRect(cx-28,cy-28,56,56);ctx.restore();
+ for(let i=f.trail.length-1;i>0;i--){const q=f.trail[i],r=10-i*1.3;disc(q.x+ox,q.y+oy+((i+fl)&1?1:-1),r,i>4?'#b8281a':i>2?'#e84a1a':'#ff7a1a');}
+ disc(cx,cy,11+fl,'#c8281a');disc(cx,cy,9+fl,'#ff7a1a');disc(cx+Math.sign(f.vx)*2,cy,6+fl,'#ffd23a');disc(cx+Math.sign(f.vx)*3,cy,3,'#fff8dc');
+ for(let i=0;i<4;i++){const a=G.frame*0.35*Math.sign(f.vx)+i*Math.PI/2;disc(cx+Math.cos(a)*11,cy+Math.sin(a)*11,2,'#ffb03a');}}
 function heroPose(p){const c=SAVE.char;const small=SAVE.power===0;const has=n=>!!ATLAS.sprites[`${c}_${small?'small':'big'}_${n}`];
  if(p.dying)return'die';if(p.goal)return p.goal.ph===0?'climb0':p.goal.ph===1?'victory':'walk'+(Math.floor(p.anim)%6);
- if(p.climb)return'climb'+(Math.floor(p.anim)&1);if(p.cling&&has('cling0'))return'cling'+((G.frame>>4)&1);
+ if(p.mantle)return'climb'+(Math.floor(p.anim)&1);if(p.climb)return'climb'+(Math.floor(p.anim)&1);if(p.cling&&has('cling0'))return'cling'+((G.frame>>4)&1);
  if(p.pounding&&has('pound'))return'pound';if(p.twirlT>0&&has('twirl0'))return'twirl'+((G.frame>>2)&1);
  if(isWater(p))return'swim'+(Math.floor(p.anim)%3);
  if(!p.onGround)return p.vy<0?'jump':'fall';if(p.crouch&&has('crouch'))return'crouch';if(p.skid)return'skid';if(p.shoot>0)return'shoot';
@@ -108,6 +122,7 @@ function drawPlayer(){const p=player;if(p.hidden)return;if(p.inv>0&&(G.frame>>2)
  const form=SAVE.power===0?'small':SAVE.power===2?'fire':'big';let pose=heroPose(p);
  if(p.grow>0&&(p.grow>>2)&1)pose=pose;const name=`${SAVE.char}_${form}_${pose}`;
  let flip=p.face<0;if(p.twirlT>0&&(G.frame>>3)&1)flip=!flip;
+ if(p.y+p.h<20+G.cam.y){const ax=Math.round(p.x+p.w/2-G.cam.x);ctx.fillStyle='#f2c230';for(let i=0;i<5;i++)ctx.fillRect(ax-i,24+i,i*2+1,1);}// above the screen: show where you are
  const x=p.x+p.w/2-16-Math.round(G.cam.x),y=p.y+p.h-47-Math.round(G.cam.y);
  if(p.star>0)sprTint(name,x,y,flip,STARC[(G.frame>>2)&3],0.5);else spr(name,x,y,flip);}
 function drawParts(){const ox=-Math.round(G.cam.x),oy=-Math.round(G.cam.y);
@@ -116,6 +131,8 @@ function drawParts(){const ox=-Math.round(G.cam.x),oy=-Math.round(G.cam.y);
   else if(q.type==='coinpop')spr('coin_'+((q.t>>2)&3),q.x+ox-4,q.y+oy);
   else if(q.type==='fallblock')tile(G.A.set,'crumble',q.x+ox,q.y+oy);
   else if(q.type==='dust'){const r=q.t<8?1+(q.t>>2):3-((q.t-8)>>2);if(r>0){ctx.fillStyle=q.t<10?'#f4efe4':'#c8c0b0';ctx.beginPath();ctx.arc(q.x+ox,q.y+oy,r,0,7);ctx.fill();}}
+  else if(q.type==='ember'){const r=q.r*(1-q.t/22);if(r>0.4)disc(q.x+ox,q.y+oy,r,q.t<6?'#ffe27a':q.t<13?'#ff8a2a':'#c8381a');}
+  else if(q.type==='boom'){const k=q.t/16,r=6+k*20;ctx.globalAlpha=1-k;if(q.t<6)disc(q.x+ox,q.y+oy,r,'#fff0b0');ctx.strokeStyle=q.t<8?'#ffb03a':'#e84a1a';ctx.lineWidth=4*(1-k)+1;ctx.beginPath();ctx.arc(q.x+ox,q.y+oy,r,0,7);ctx.stroke();ctx.globalAlpha=1;ctx.lineWidth=1;}
   else if(q.type==='spark'){ctx.fillStyle=q.t&2?'#fff4a0':'#ffffff';ctx.fillRect(Math.round(q.x+ox),Math.round(q.y+oy),2,2);}}}
 function drawHUD(){ctx.fillStyle='rgba(16,12,28,0.55)';ctx.fillRect(0,0,VW,20);const c=CH();
  txt(c.name,8,3,'#f2c230');txt(String(SAVE.score).padStart(7,'0'),8,11,'#fff');
@@ -207,7 +224,8 @@ function drawMap(){const M=STATE.map,W=WORLDS[M.w],{pts,hut}=mapNodes(M.w);G.fra
  const nm=M.onHut?'STAR HUT':M.node===4?'THE KEEP':'STAGE '+M.w+'-'+(M.node+1);panel(VW/2-80,VH-38,160,16);txtC(nm,VH-34,'#fff');
  txtC(IS_TOUCH?'A ENTER   SELECT CHANGE HERO   START MENU':'K ENTER   C CHANGE HERO   ENTER HERO MENU',VH-14,'#ffffff');
  if(M.node===4&&SAVE.lanterns[M.w])txtC(M.w<MAX_WORLD?'RIGHT: NEXT WORLD >':'MORE WORLDS COMING SOON!',VH-52,'#f2c230');
- if(STATE.toast){panel(VW/2-130,110,260,20);txtC(STATE.toast.txt,117,'#fff');if(--STATE.toast.t<=0)STATE.toast=null;}}
+ if(SAVE.cps[M.w+'-'+M.node]&&!M.onHut)txtC('CHECKPOINT SAVED',VH-64,'#9af08a');
+ if(STATE.toast){const tw=txtW(STATE.toast.txt)+24;panel(VW/2-tw/2,110,tw,20);txtC(STATE.toast.txt,117,'#fff');if(--STATE.toast.t<=0)STATE.toast=null;}}
 
 /* ===== small screens ===== */
 function drawCard(){ctx.fillStyle='#0e0c1a';ctx.fillRect(0,0,VW,VH);const W=WORLDS[G.world];
@@ -219,8 +237,8 @@ function pauseOpts(){const o=[{label:'RESUME',fn:()=>{setState('play');}},{label
 function updPause(){const o=pauseOpts();menuNav(o.length);if(P('start')){setState('play');return;}if(P('jump')){SFX.ok();const i=menuI;o[i].fn();}}
 function drawPause(){drawPlay();ctx.fillStyle='rgba(10,8,20,0.55)';ctx.fillRect(0,0,VW,VH);const o=pauseOpts();panel(VW/2-80,80,160,o.length*16+30);txtC('PAUSED',90,'#f2c230',1);
  o.forEach((q,i)=>txtC((i===menuI?'> ':'')+q.label,108+i*16,i===menuI?'#f2c230':'#ffffff'));}
-function updGameOver(){if(stT>60&&(P('jump')||P('start'))){SAVE.lives=5;SAVE.power=0;for(let s=0;s<5;s++)delete SAVE.cleared[G.world+'-'+s];writeSave();goMap(G.world,0);}}
-function drawGameOver(){ctx.fillStyle='#0e0c1a';ctx.fillRect(0,0,VW,VH);txtC('GAME OVER',100,'#e84a4a',3);txtC('YOU WILL RESTART THIS WORLD FROM STAGE 1.',150,'#ffffff');if(stT>60)txtC('PRESS A',190,(G.frame>>4)&1?'#f2c230':'#806a20');G.frame++;}
+function updGameOver(){if(stT>60&&(P('jump')||P('start'))){SAVE.lives=5;SAVE.power=0;delete SAVE.cps[cpKey()];writeSave();goMap(G.world,G.stage);}}
+function drawGameOver(){ctx.fillStyle='#0e0c1a';ctx.fillRect(0,0,VW,VH);txtC('GAME OVER',100,'#e84a4a',3);txtC('YOUR FINISHED STAGES ARE SAVED. TRY THIS ONE AGAIN!',150,'#ffffff');if(stT>60)txtC('PRESS A',190,(G.frame>>4)&1?'#f2c230':'#806a20');G.frame++;}
 function updWorldClear(){if(stT>160&&(P('jump')||P('start'))){goMap(G.world,4);}}
 function drawWorldClear(){drawPlay();ctx.fillStyle=`rgba(255,240,180,${Math.min(0.5,stT/200)})`;ctx.fillRect(0,0,VW,VH);
  panel(VW/2-150,70,300,90);spr('lantern_'+((G.frame>>3)&1),VW/2-8,80);txtC('YOU FOUND A SKY LANTERN!',112,'#f2c230');txtC(WORLDS[G.world].name+' SHINES AGAIN.',128,'#ffffff');if(stT>160)txtC('PRESS A',146,'#ffe8a0');G.frame++;}
