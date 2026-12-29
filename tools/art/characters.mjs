@@ -11,13 +11,13 @@ const FORM={
 const CHAR={
  pip:{skin:'#f7c89b',hair:'#7a4420',hat:'#1060f0',top:'#2a9cff',bottom:'#1a62d0',boot:'#6b3a1e',accent:'#f2c230',leaf:'#4cc34a',arms:'top'},
  poppy:{skin:'#f4c095',hair:'#b04a1c',hat:'#c8242e',top:'#e8423a',bottom:'#a82030',boot:'#5a3218',accent:'#ffffff',belt:'#5a3218',buckle:'#f2c230',flower:'#ffffff',arms:'top'},
- juniper:{skin:'#c98a5e',hair:'#3a2050',top:'#8a48d8',bottom:'#4a2a88',boot:'#e6d0ff',accent:'#f05aa0',band:'#f2c230',arms:'skin'},
+ juniper:{skin:'#d69a6c',hair:'#5e3020',top:'#c45cf0',bottom:'#c45cf0',boot:'#f05aa0',accent:'#ff8ac4',trim:'#fff0fa',arms:'skin'},
  bandit:{fur:'#8e8c9c',light:'#e4ded0',mask:'#2a2a36',top:'#3aa04a',accent:'#f2c230',hand:'#3a3844',boot:'#3a3844',arms:'fur'},
 };
 export const CHAR_IDS=Object.keys(CHAR);
 
 // Fire form: outfit turns white and flame-orange (same idea as Bramble Dash 1)
-const FIRE={pip:{hat:'#f6f0e6',top:'#f6f0e6',bottom:'#e8502a'},poppy:{hat:'#f6f0e6',top:'#f6f0e6',bottom:'#e8502a'},juniper:{top:'#f6f0e6',bottom:'#e8502a'},bandit:{top:'#f07a2a',accent:'#ffffff'}};
+const FIRE={pip:{hat:'#f6f0e6',top:'#f6f0e6',bottom:'#e8502a'},poppy:{hat:'#f6f0e6',top:'#f6f0e6',bottom:'#e8502a'},juniper:{top:'#f6f0e6',bottom:'#f0702a',boot:'#e8502a',accent:'#f2c230'},bandit:{top:'#f07a2a',accent:'#ffffff'}};
 
 // themed suits (worlds 4 to 15). 'suit' tells drawing code which extra parts to add
 const SUITS={
@@ -62,19 +62,19 @@ function figure(id,form,pose,colors){const F=FORM[form],c=colors,p=new Pix(FW,FH
  const tv=[Math.sin(ln)*F.torsoH,-Math.cos(ln)*F.torsoH];
  const top=[hx+tv[0],hy+tv[1]+bob],sh=[hx+tv[0]*0.78,hy+tv[1]*0.78+bob];
  const head=[top[0]+Math.sin(ln)*F.headRy*0.7+0.6,top[1]-F.headRy*0.78];
- const legMat=isR?M.fur:M.bottom,armMat=c.arms==='skin'?M.skin:c.arms==='fur'?M.fur:M.top,handMat=isR?M.hand:M.skin;
+ const isJ=id==='juniper',legMat=isR?M.fur:isJ&&c.suit!=='frog'?M.skin:M.bottom,armMat=c.arms==='skin'?M.skin:c.arms==='fur'?M.fur:M.top,handMat=isR?M.hand:M.skin;
  const drawLeg=(l,dx,bias)=>{const h0=[hx+dx,hy],k=[h0[0]+l.kn[0],h0[1]+l.kn[1]],a=[h0[0]+l.an[0],h0[1]+l.an[1]];
   capsule(p,h0[0],h0[1],k[0],k[1],F.limbR,legMat,{bias});capsule(p,k[0],k[1],a[0],a[1],F.limbR*0.92,legMat,{bias});
   ell(p,a[0]+1.2,a[1]+0.8,F.bootRx,F.bootRy,M.boot,{bias});};
  const drawArm=(ar,dx,bias,sep)=>{const[s,e]=ar;const q=sep?new Pix(FW,FH):p;const s0=[sh[0]+dx,sh[1]];const el=limb(s0[0],s0[1],s,F.armU);const hd=limb(el[0],el[1],s+e,F.armL);
   capsule(q,s0[0],s0[1],el[0],el[1],F.armR,armMat,{bias});capsule(q,el[0],el[1],hd[0],hd[1],F.armR*0.9,armMat,{bias});
-  if(id==='juniper')capsule(q,el[0]+(hd[0]-el[0])*0.55,el[1]+(hd[1]-el[1])*0.55,el[0]+(hd[0]-el[0])*0.75,el[1]+(hd[1]-el[1])*0.75,F.armR*0.95,M.band,{bias});
+  if(isJ)ell(q,s0[0]+(el[0]-s0[0])*0.2,s0[1]+(el[1]-s0[1])*0.2,F.armR*1.35,F.armR*1.25,M.top,{bias});
   ell(q,hd[0],hd[1],F.handR,F.handR,handMat,{bias});
   if(sep){// keep the shoulder joined to the body, outline the rest so the arm reads in front of the chest
    const o=q.clone().outline(0.5,0.3);for(let j=0;j<FH;j++)for(let i=0;i<FW;i++){const k=j*FW+i;if(q.c[k]<0&&o.c[k]>=0&&Math.hypot(i+0.5-s0[0],j+0.5-s0[1])>F.armR+1.2&&p.get(i,j)>=0)p.set(i,j,o.c[k]);}p.blit(q,0,0);}};
  // tail / back hair behind everything
  if(isR)drawTail(p,hx-2,hy-F.torsoH*0.25+bob,pose.tail??(pose.lean>15?-70:-55),form,M);
- if(id==='juniper')ponytail(p,head,F,pose.hair??40,M.hair);
+ if(isJ)longHair(p,head,F,pose.hair??(pose.lean>8?62:pose.lean<-5?-8:pose.lean>2?26:10),M.hair);
  if(id==='poppy')braids(p,head,F,M.hair,M.accent);
  if(id==='pip')scarfTail(p,top,F,M.accent,pose);
  if(c.suit==='wing')wings(p,sh,pose);
@@ -89,6 +89,7 @@ function figure(id,form,pose,colors){const F=FORM[form],c=colors,p=new Pix(FW,FH
   const belt=M.belt||M.accent;capsule(p,bx-F.torsoR+0.6,by,bx+F.torsoR-0.6,by,0.75,belt);
   if(id!=='juniper')px(p,Math.round(bx+F.torsoR-2),Math.round(by),c.buckle?hex(c.buckle):lighter(hex(c.accent),0.6));}
  drawLeg(legs[1],1.3,0);
+ if(isJ)skirt(p,hx,hy+bob,tv,F,legs,pose,M);
  // neck accent (scarf or bandana)
  if(id!=='juniper')capsule(p,top[0]-F.torsoR*0.75,top[1]+1.3,top[0]+F.torsoR*0.75,top[1]+1.3,1.4,M.accent);
  drawHead(id,p,head,F,M,pose,form);
@@ -102,8 +103,16 @@ function frogHood(p,h,F,M){const G=M.top,[x,y]=h,rx=F.headRx,ry=F.headRy;ell(p,x
 function dropCrest(p,h,F){const B=ramp('#38a0f0');capsule(p,h[0]-1,h[1]-F.headRy*1.0,h[0]-2.5,h[1]-F.headRy*1.6,2,B,{r2:0.6});capsule(p,h[0]-F.headRx*0.9,h[1]-F.headRy*0.3,h[0]+F.headRx*0.8,h[1]-F.headRy*0.55,0.8,B);}
 function scarfTail(p,top,F,mat,pose){const fl=pose.lean>8||pose.hair>90?4:1.5;capsule(p,top[0]-2,top[1]+1.4,top[0]-6,top[1]+1.4+fl,1.1,mat,{r2:0.8});}
 function braids(p,h,F,hair,acc){for(const dy of[0,2.2]){const x0=h[0]-F.headRx*0.7,y0=h[1]+dy-0.5;capsule(p,x0,y0,x0-2.6,y0+F.headRy*0.95,1.6,hair,{r2:1.2});px(p,Math.round(x0-2.4),Math.round(y0+F.headRy*0.95),acc[2]);}}
-function ponytail(p,h,F,swing,hair){const x0=h[0]-F.headRx*0.55,y0=h[1]-F.headRy*0.55,len=F.headRy*1.7;const e=[x0-Math.sin(rad(swing))*len,y0+Math.cos(rad(swing))*len*0.9];
- const m=[(x0+e[0])/2-1,(y0+e[1])/2-1.5];capsule(p,x0,y0,m[0],m[1],2.3,hair,{r2:1.9});capsule(p,m[0],m[1],e[0],e[1],1.9,hair,{r2:1});}
+// long loose hair down the back. swing: 0 hangs straight, 90 streams out behind
+function longHair(p,h,F,swing,hair){const len=F.headRy*2.5,n=9;let x=h[0]-F.headRx*0.42,y=h[1]-F.headRy*0.1;const step=len/n;
+ for(let i=0;i<=n;i++){const t=i/n,a=rad(swing*Math.min(1,0.35+t));const w=F.headRx*(0.62-0.34*t*t)+Math.sin(t*9)*0.35;ell(p,Math.max(w+1,x),y,w,w*0.95,hair,{bias:-0.08+0.1*Math.sin(t*9)});x-=Math.sin(a)*step;y+=Math.cos(a)*step;}}
+// flared dress skirt: the hem follows the knees, so it swishes when she runs
+function skirt(p,hx,hy,tv,F,legs,pose,M){const kx=(legs[0].kn[0]+legs[1].kn[0])/2,ky=(legs[0].kn[1]+legs[1].kn[1])/2,spread=Math.abs(legs[0].kn[0]-legs[1].kn[0]);
+ const wx=hx+tv[0]*0.4,wy=hy+tv[1]*0.4,hem=hy+Math.max(F.thigh*0.45,ky*0.95),cx=hx+kx*0.55-(pose.lean>8?1.2:0),hw=F.torsoR*1.2+Math.min(3,spread*0.28)+(pose.hair>70?1.6:0);
+ for(let Y=Math.floor(wy);Y<=Math.round(hem);Y++){const t=Math.max(0,Math.min(1,(Y-wy)/(hem-wy))),w=F.torsoR*0.85+(hw-F.torsoR*0.85)*Math.pow(t,0.8),x=wx+(cx-wx)*t;
+  for(let X=Math.round(x-w);X<Math.round(x+w);X++){const u=(X+0.5-x)/w;const fold=t>0.35&&(Math.abs(u+0.35)<0.09||Math.abs(u-0.3)<0.09);px(p,X,Y,M.bottom[u<-0.72||u>0.62||fold?1:u>-0.6&&u<-0.05?3:2]);}}
+ for(let X=Math.round(cx-hw);X<Math.round(cx+hw);X++)px(p,X,Math.round(hem)+1,X%3?'#fff4fb':'#f0c8e4');
+ capsule(p,wx-F.torsoR+0.8,wy,wx+F.torsoR-0.8,wy,0.8,M.accent);}
 function drawTail(p,x,y,ang,form,M){const n=form==='big'?6:5,seg=form==='big'?2.1:1.7;let cx=x,cy=y,a=ang;
  for(let i=0;i<n;i++){const r=(form==='big'?2.6:2.1)+Math.sin(i/n*Math.PI)*0.9;const[nx,ny]=limb(cx,cy,a,seg);ell(p,nx,ny,r,r,i%2?M.mask:M.fur,{bias:-0.1});cx=nx;cy=ny;a-=14;}}
 
@@ -125,7 +134,9 @@ function drawHead(id,p,h,F,M,pose,form){const[x,y]=h,rx=F.headRx,ry=F.headRy;
  // hair (back and top), clipped to the rear of the head
  ell(p,x-rx*0.2,y-ry*0.25,rx*0.95,ry*0.85,M.hair,{clip:(X,Y)=>X<x-rx*0.3||Y<y-ry*0.48});
  px(p,Math.round(x-rx*0.3),Math.round(y+ry*0.1),M.hair[1]);
- if(id==='juniper'){ell(p,x+rx*0.2,y-ry*0.74,rx*0.56,ry*0.24,M.hair);capsule(p,x-rx*0.9,y-ry*0.35,x+rx*0.85,y-ry*0.65,0.8,M.band);}
+ if(id==='juniper'){ // side fringe, a lock in front of the ear and a bow
+  ell(p,x+rx*0.25,y-ry*0.72,rx*0.6,ry*0.28,M.hair);capsule(p,x-rx*0.42,y-ry*0.3,x-rx*0.5,y+ry*0.95,1.5,M.hair,{r2:0.9});
+  const bx=x-rx*0.55,by=y-ry*0.82;for(const[o,q]of[[-2.7,0.7],[2.5,-1]])ell(p,bx+o,by+q,2.3,2,M.accent);ell(p,bx,by,1.1,1.3,M.accent,{bias:-0.5});}
  if(id==='pip'){ // cap with brim and a leaf sprout
   ell(p,x-0.4,y-ry*0.42,rx+0.6,ry*0.7,M.hat,{clip:(X,Y)=>Y<y-ry*0.22});
   capsule(p,x+1,y-ry*0.24,x+rx+3.4,y-ry*0.12,1.15,M.hat,{bias:-0.25});
@@ -135,6 +146,7 @@ function drawHead(id,p,h,F,M,pose,form){const[x,y]=h,rx=F.headRx,ry=F.headRy;
   capsule(p,x+1.5,y-ry*0.28,x+rx+1.8,y-ry*0.2,0.95,M.hat,{bias:-0.25});
   const fx=Math.round(x-2),fy=Math.round(y-ry*0.75);for(const[a,b]of[[0,-1],[-1,0],[1,0],[0,1]])px(p,fx+a,fy+b,M.flower[3]);px(p,fx,fy,'#f2c230');}
  eye(p,x+rx*0.38,y-ry*0.02,F,pose,form,false);
+ if(id==='juniper'&&!pose.eyes){const ex=Math.round(x+rx*0.38),ey=Math.round(y-ry*0.02-F.eyeH/2);px(p,ex-1,ey-1,'#1a1424');}
  // mouth
  const mx=Math.round(x+rx*0.6),my=Math.round(y+ry*0.5);
  if(pose.mouth==='o'){px(p,mx,my,'#5a1a1a');px(p,mx,my+1,'#8a2a2a');}
