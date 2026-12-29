@@ -8,7 +8,7 @@ function setState(s){state=s;stT=0;menuI=0;}
 // Progress inside a stage (checkpoint flag, keep key, boss door) is saved per stage in SAVE.cps
 const cpKey=()=>G.world+'-'+G.stage;
 function saveCp(){SAVE.cps[cpKey()]=Object.assign({},G.cp,{key:G.hasKey,star:!!G.gotStar});writeSave();}
-function startLevel(w,s){G.world=w;G.stage=s;const A=buildLevel(w,s);if(A.flute&&(SAVE.flutes[w]||SAVE.warp)){sT(A,A.flute.x,A.flute.y,T.E);A.flute=null;}loadArea(A);G.time=A.time;
+function startLevel(w,s){G.world=w;G.stage=s;const A=buildLevel(w,s);if(A.flute&&SAVE.flutes[w]){sT(A,A.flute.x,A.flute.y,T.E);A.flute=null;}loadArea(A);G.time=A.time;
  const cp=SAVE.cps[cpKey()]||null;G.cp=cp;G.hasKey=!!(cp&&cp.key);G.gotStar=!!(cp&&cp.star);if(G.hasKey)G.ents=G.ents.filter(e=>e.kind!=='key');
  if(G.cp&&G.cp.boss){enterBoss(true);return;}
  const sp=G.cp?{x:G.cp.x,y:G.cp.y+1}:A.spawn;
@@ -247,11 +247,14 @@ function drawPortal(x,y,s){for(let i=6;i>0;i--){ctx.fillStyle=['#e8ffff','#8af0f
 function updPortal(){const w=STATE.map.w,go=d=>{do STATE.pick=(STATE.pick-1+d+MAX_WORLD)%MAX_WORLD+1;while(STATE.pick===w);SFX.select();};
  if(P('right'))go(1);if(P('left'))go(-1);
  if(P('fire')||P('start')){setState('map');SFX.step();return;}
- if(P('jump')){SAVE.warp={from:w,to:STATE.pick};warpTo(STATE.pick);}}
+ if(P('jump')){SAVE.warp={from:w,to:STATE.pick};
+  // the flutes you saved up can't be played any more, so each one becomes a 1-up
+  let n=0;for(const k in SAVE.flutes){if(+k!==w&&SAVE.flutes[k]&&SAVE.flutes[k]<3){SAVE.flutes[k]=3;n++;}}SAVE.lives=Math.min(99,SAVE.lives+n);
+  warpTo(STATE.pick);if(n)STATE.toast={txt:n+(n>1?' SPARE FLUTES BECAME ':' SPARE FLUTE BECAME ')+n+(n>1?' 1-UPS!':' 1-UP!'),t:240};}}
 function drawPortalPick(){G.frame++;ctx.fillStyle='#120e22';ctx.fillRect(0,0,VW,VH);const rr=mulberry32(7);for(let i=0;i<60;i++){ctx.fillStyle=(i+(G.frame>>4))%7?'#4a4878':'#c8d8ff';ctx.fillRect(Math.floor(rr()*VW),Math.floor(rr()*VH),1,1);}
  drawPortal(VW/2,116,3);txtC('PLAY THE FLUTE',16,'#f2c230',2);spr('flute',VW/2-8,36);
  panel(VW/2-85,98,170,42,0.9); txtC('< WORLD '+STATE.pick+' >',106,'#ffffff',2);txtC(WORLDS[STATE.pick].name,126,'#fff4a0');
- panel(VW/2-170,190,340,38);txtC('ONLY ONE FLUTE CAN EVER BE PLAYED, SO CHOOSE WELL!',197,'#ffffff');txtC('THIS PORTAL WILL STAY OPEN BOTH WAYS.',211,'#9af08a');
+ panel(VW/2-170,190,340,38);txtC('YOU CAN PLAY ONLY ONE FLUTE. SPARES BECOME 1-UPS!',197,'#ffffff');txtC('THIS PORTAL WILL STAY OPEN BOTH WAYS.',211,'#9af08a');
  txtC(IS_TOUCH?'A = GO   B = NOT YET':'LEFT / RIGHT CHOOSE   K = GO   J = NOT YET',VH-18,'#ffffff');}
 
 /* ===== small screens ===== */

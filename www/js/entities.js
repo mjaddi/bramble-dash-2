@@ -59,7 +59,9 @@ function hitBlock(tx,ty,strong){const A=G.A,t=gT(A,tx,ty),k=tx+','+ty,c=A.items[
  if(t===T.BR){if(player.big||strong)breakBlock(tx,ty);else{bumpAnim(tx,ty);SFX.bump();}return;}
  SFX.bump();}
 // the secret flute: it is yours (and saved) the moment the block is hit
-function getFlute(tx,ty){SAVE.flutes[G.world]=1;writeSave();G.A.flute=null;SFX.flute();G.parts.push({type:'flute',x:tx*TS,y:ty*TS-16,t:0});sparkle(tx*TS+8,ty*TS-10,12);addScore(5000,tx*TS-4,ty*TS-26);G.toast={txt:'A SECRET FLUTE! CHECK THE WORLD MAP',t:220};}
+function getFlute(tx,ty){G.A.flute=null;
+ if(SAVE.warp){SAVE.flutes[G.world]=3;G.parts.push({type:'flute',x:tx*TS,y:ty*TS-16,t:0});oneUp();writeSave();G.toast={txt:'A SPARE FLUTE! IT BECOMES A 1-UP',t:200};return;}
+ SAVE.flutes[G.world]=1;writeSave();SFX.flute();G.parts.push({type:'flute',x:tx*TS,y:ty*TS-16,t:0});sparkle(tx*TS+8,ty*TS-10,12);addScore(5000,tx*TS-4,ty*TS-26);G.toast={txt:'A SECRET FLUTE! CHECK THE WORLD MAP',t:220};}
 function bumpAnim(tx,ty){G.bumps.push({tx,ty,t:0});}
 function spawnItem(type,tx,ty){if(type==='vine'){G.vines.push({tx,ty:ty-1,top:ty-1,grow:0});SFX.vine();return;}
  const e={kind:'item',type,x:tx*TS+2,y:ty*TS,w:12,h:12,vx:0,vy:0,emerge:16,enemy:false,t:0};G.ents.push(e);}
